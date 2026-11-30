@@ -1,0 +1,8 @@
+raw/
+*.docx
+*.raw.txt
+.private/
+
+# 평문 데이터(암호화 전) — 저장소에는 data/site.enc.json 만 올림
+data/*.js
+data/transcripts/

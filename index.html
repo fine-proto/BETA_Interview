@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>FINE Alaseo 베타 사전 인터뷰</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="assets/style.css?v=20261130q">
+</head>
+<body class="locked">
+<div class="gate" id="gate">
+  <form class="gate-box" id="gateForm" autocomplete="off">
+    <div class="gate-brand">FINE Alaseo</div>
+    <div class="gate-title">베타테스트 사전 인터뷰 정리</div>
+    <p class="gate-desc">내부 자료입니다. 비밀번호를 입력해 주세요.</p>
+    <input type="password" id="gatePw" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password">
+    <button type="submit" id="gateBtn">확인</button>
+    <div class="gate-err" id="gateErr" role="alert"></div>
+  </form>
+</div>
+<header class="topbar">
+  <button class="menu-btn" id="menuBtn" aria-label="인터뷰 목록 열기">☰</button>
+  <a href="#/" class="brand">
+    <span class="brand-mark">FINE Alaseo</span>
+    <span class="brand-sub">베타테스트 사전 인터뷰</span>
+  </a>
+  <form class="gsearch" id="gSearchForm" role="search">
+    <input id="gSearch" type="search" placeholder="인터뷰 내용 검색 (예: 주행일지 관련 아이디어)" aria-label="인터뷰 내용 검색" autocomplete="off">
+    <button type="submit" aria-label="검색">검색</button>
+  </form>
+  <span class="updated" id="updated"></span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a href="#/" class="nav-overview" id="navOverview">
+      <span class="nav-ico">◎</span> 전체 요약 분석
+    </a>
+    <div class="nav-title">인터뷰이 목록 <span id="navCount"></span></div>
+    <nav id="navList"></nav>
+  </aside>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+
+<script src="assets/gate.js?v=20261130q"></script>
+</body>
+</html>
