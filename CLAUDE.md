@@ -39,6 +39,7 @@ tools/build_surveys.py     사전 설문 xlsx (+ --post 인터뷰 후 설문 xls
    ```
    - 실행 후 `grep` 으로 실명이 남았는지 확인합니다.
 3. `data/interviews.js` 배열 끝에 요약 객체 추가. 필드는 기존 항목과 같게 채웁니다.
+   - 날짜·시각은 사용자가 공유한 '인터뷰 일정' 구글 시트에서 닉네임으로 찾습니다(링크는 실명이 있어 이 파일에 적지 않음 — claude.ai 프로젝트 메모리에 있음, 없으면 사용자에게 요청). 시트에 아직 일정이 없으면 시트를 다시 확인하고, 그래도 없으면 사용자에게 묻습니다. 시트의 실명은 저장소에 옮기지 않습니다.
    - `date`(YYYY-MM-DD), `time`(HH:MM, 모르면 "". 리허설 2건(i01·i02)은 시각 없이 두며 사용자에게 다시 묻지 않습니다), `duration`, `type`("본 인터뷰" | "리허설"), `persona`(잠정 유형)
    - `profile`, `features`(FEATURES의 key 사용, sentiment: pos/mix/neu/neg/na), `verdict`, `insights`, `quotes`, `baseline`(BASELINE_KEYS의 key)
    - 기능별 `suggestion`(제안)에는 `sfind: ["원문 고유 문구", ...]`를 함께 넣습니다('아이디어/제안' 탭에서 마우스 오버 시 원문 펼침). 기능에 묶이지 않는 제안은 `ideas: [{ key: "general", text, sfind }]`.
