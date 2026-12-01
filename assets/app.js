@@ -136,7 +136,7 @@
 
   // ---------- overview (탭: 요약 / 기능별 분석 / 사용자 유형·설문 / 참고 자료) ----------
   var BADGE = { keep: "유지", improve: "개선", review: "재검토" };
-  var OV_TABS = [["summary", "요약"], ["features", "기능별 분석"], ["ideas", "아이디어/제안"], ["types", "사용자 유형·설문"], ["ref", "참고 자료"]];
+  var OV_TABS = [["summary", "요약"], ["features", "기능별 분석"], ["ideas", "아이디어/제안"], ["types", "사용자 유형·설문"], ["aiexpect", "AI 기대"], ["ref", "참고 자료"]];
   var onlyMain = false;
   var ftSort = { key: "", dir: "" }; // 기능별 분석 표 정렬 상태
   try { onlyMain = localStorage.getItem("ovOnlyMain") === "1"; } catch (e) {}
@@ -216,6 +216,7 @@
     else if (tab === "features") h += ovFeatures(list);
     else if (tab === "ideas") h += ovIdeas(list);
     else if (tab === "types") h += ovTypes(list);
+    else if (tab === "aiexpect") h += ovAiExpect(list);
     else h += ovRef(list);
 
     main.innerHTML = h;
@@ -260,6 +261,15 @@
     Array.prototype.forEach.call(main.querySelectorAll(".idea-tip[data-iv]"), function (tip) {
       var go = function () { fillIdeaSrc(tip.getAttribute("data-iv")); };
       tip.addEventListener("mouseenter", go); tip.addEventListener("focusin", go);
+    });
+    Array.prototype.forEach.call(main.querySelectorAll("[data-aif]"), function (el) {
+      el.addEventListener("click", function () {
+        var k = el.getAttribute("data-aif");
+        Array.prototype.forEach.call(main.querySelectorAll("[data-aif]"), function (b) { b.classList.toggle("on", b.getAttribute("data-aif") === k); });
+        Array.prototype.forEach.call(main.querySelectorAll("[data-ait]"), function (c) { c.hidden = !!k && (" " + c.getAttribute("data-ait") + " ").indexOf(" " + k + " ") < 0; });
+        var lab = main.querySelector(".ai-people-label"); if (lab) lab.textContent = k ? "‘" + el.getAttribute("data-ainame") + "’ 기대를 말한 인터뷰이" : "인터뷰이별 답변";
+        if (k) { var t = main.querySelector(".ai-people-label"); if (t && t.scrollIntoView && el.classList.contains("ai-theme")) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      });
     });
     Array.prototype.forEach.call(main.querySelectorAll("[data-ideaf]"), function (el) {
       el.addEventListener("click", function () {
@@ -449,6 +459,51 @@
       h += "</section>";
     });
     h += "</div>";
+    return h;
+  }
+
+  // 'AI 기대' 탭 — data/overview.js AI_EXPECT
+  function ovAiExpect(list) {
+    var A = window.AI_EXPECT;
+    if (!A) return '<div class="card muted">데이터가 없습니다.</div>';
+    var ids = {}; list.forEach(function (iv) { ids[iv.id] = iv; });
+    var people = (A.people || []).filter(function (p) { return ids[p.iv]; });
+    var tname = {}; (A.themes || []).forEach(function (t) { tname[t.key] = t.title; });
+    var h = '<div class="card ai-q"><div class="ai-q-label">인터뷰 질문</div><div class="ai-q-text">“' + esc(A.question) + '”</div>' +
+      '<div class="muted ai-q-meta">답변 ' + people.length + "명" + (A.note ? " · " + esc(A.note) : "") + "</div></div>";
+    h += '<section class="card"><h3 class="ai-h">종합 결론</h3><ol class="ai-concl">' + (A.conclusions || []).map(function (c) {
+      return '<li><div class="ai-concl-title">' + esc(c.title) + (c.evidence ? ' <span class="chip">' + esc(c.evidence) + "</span>" : "") + '</div><p>' + esc(c.body) + "</p></li>";
+    }).join("") + "</ol>" + (onlyMain ? '<div class="muted" style="font-size:12px">결론 문구는 전체 인터뷰 기준입니다.</div>' : "") + "</section>";
+    h += '<section class="card"><h3 class="ai-h">비슷한 기대끼리 모아보기</h3><p class="muted ai-sub">한 사람이 여러 기대를 말한 경우 각 묶음에 함께 셉니다. 묶음을 누르면 아래에 해당 인터뷰이만 보입니다.</p><div class="ai-themes">';
+    (A.themes || []).forEach(function (t) {
+      var mem = people.filter(function (p) { return (p.themes || []).indexOf(t.key) >= 0; });
+      var pct = people.length ? Math.round(mem.length / people.length * 100) : 0;
+      h += '<button type="button" class="ai-theme' + (t.key === "unclear" ? " neg" : "") + '" data-aif="' + t.key + '" data-ainame="' + esc(t.title) + '">' +
+        '<div class="ai-theme-top"><span class="ai-theme-title">' + esc(t.title) + '</span><b class="ai-theme-n">' + mem.length + "명</b></div>" +
+        '<div class="ai-bar"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="ai-theme-desc">' + esc(t.desc) + "</div>" +
+        '<div class="ai-theme-who">' + (mem.length ? mem.map(function (p) { return '<span class="ai-who-chip">' + esc(ids[p.iv].name) + "</span>"; }).join("") : '<span class="muted">해당 없음</span>') + "</div></button>";
+    });
+    h += "</div></section>";
+    h += '<div class="ai-people-head"><h3 class="ai-h ai-people-label">인터뷰이별 답변</h3><div class="idea-filter" role="group"><button type="button" class="sort-chip on" data-aif="" data-ainame="">전체 <b>' + people.length + "</b></button>" +
+      (A.themes || []).map(function (t) {
+        var n = people.filter(function (p) { return (p.themes || []).indexOf(t.key) >= 0; }).length;
+        return n ? '<button type="button" class="sort-chip" data-aif="' + t.key + '" data-ainame="' + esc(t.title) + '">' + esc(t.title.replace(/ AI$/, "").replace(/^(.{0,14}).*$/, "$1")) + " <b>" + n + "</b></button>" : "";
+      }).join("") + "</div></div>";
+    h += '<p class="muted ideas-intro">카드에 마우스를 올리면(모바일은 탭) 답변이 나온 원문이 펼쳐집니다.</p><div class="idea-tips ai-people">';
+    people.forEach(function (p) {
+      var iv = ids[p.iv], finds = (p.quotes || []).map(function (q) { return q.find; });
+      h += '<div class="idea-tip" tabindex="0" data-ait="' + esc((p.themes || []).join(" ")) + '" data-iv="' + esc(iv.id) + '" data-sfind="' + esc(JSON.stringify(finds)) + '">' +
+        '<div class="idea-who"><a href="#/i/' + esc(iv.id) + '">' + esc(iv.name) + "</a>" + (iv.type === "리허설" ? '<span class="badge rehearsal">리허설</span>' : "") +
+        (iv.persona ? '<span class="muted ai-persona">' + esc(iv.persona) + "</span>" : "") + "</div>" +
+        '<div class="ai-tags">' + (p.themes || []).map(function (k) { return '<span class="ai-tag' + (k === "unclear" ? " neg" : "") + '">' + esc(tname[k] || k) + "</span>"; }).join("") + "</div>" +
+        '<div class="idea-text ai-sum">' + esc(p.summary) + "</div>" +
+        (p.quotes || []).map(function (q) { return '<blockquote class="ai-quote">“' + esc(q.text) + "”</blockquote>"; }).join("") +
+        (finds.length ? '<div class="idea-src"><div class="idea-src-label">원문</div><div class="idea-src-body"><div class="loading" style="padding:4px 0">원문 불러오는 중…</div></div></div><div class="idea-hint">마우스를 올리면 원문 ▾</div>' : "") + "</div>";
+    });
+    h += "</div>";
+    var na = (A.notAsked || []).filter(function (x) { return ids[x.iv]; });
+    if (na.length) h += '<div class="muted ai-na">' + na.map(function (x) { return esc(ids[x.iv].name) + " — " + esc(x.note); }).join("<br>") + "</div>";
     return h;
   }
 

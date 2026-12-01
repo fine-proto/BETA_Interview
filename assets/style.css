@@ -589,3 +589,41 @@ body.locked .topbar, body.locked .layout { display: none; }
 .gate-box button { height: 44px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
 .gate-box button:disabled { opacity: .6; cursor: default; }
 .gate-err { min-height: 18px; font-size: 13px; color: var(--neg); }
+
+/* AI 기대 탭 */
+.ai-q { border-left: 4px solid var(--brand); }
+.ai-q-label { font-size: 12px; font-weight: 700; color: var(--brand); }
+.ai-q-text { font-size: 17px; font-weight: 700; margin: 4px 0 6px; line-height: 1.5; }
+.ai-q-meta { font-size: 12.5px; line-height: 1.55; }
+.ai-h { margin: 0 0 10px; font-size: 16px; }
+.ai-sub { font-size: 12.5px; margin: -4px 0 12px; }
+.ai-concl { margin: 0; padding-left: 20px; }
+.ai-concl li { margin: 0 0 12px; }
+.ai-concl-title { font-weight: 700; font-size: 15px; line-height: 1.5; }
+.ai-concl-title .chip { font-size: 11px; font-weight: 600; margin-left: 4px; vertical-align: 2px; }
+.ai-concl p { margin: 4px 0 0; font-size: 14px; line-height: 1.65; color: #333; }
+.ai-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.ai-theme { text-align: left; font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fafbfc; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.ai-theme:hover, .ai-theme.on { border-color: var(--brand); background: #fff; box-shadow: 0 2px 10px rgba(30, 80, 220, .08); }
+.ai-theme-top { display: flex; align-items: baseline; gap: 8px; }
+.ai-theme-title { font-weight: 700; font-size: 14.5px; line-height: 1.4; flex: 1; }
+.ai-theme-n { color: var(--brand); font-size: 15px; white-space: nowrap; }
+.ai-theme.neg .ai-theme-n { color: #8a8f98; }
+.ai-bar { height: 6px; border-radius: 3px; background: #eef1f5; margin: 8px 0; overflow: hidden; }
+.ai-bar span { display: block; height: 100%; background: var(--brand); border-radius: 3px; }
+.ai-theme.neg .ai-bar span { background: #b4b9c2; }
+.ai-theme-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.ai-theme-who { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.ai-who-chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eaf0ff; color: #2a4bb5; }
+.ai-theme.neg .ai-who-chip { background: #f0f1f3; color: #555; }
+.ai-people-head { margin: 22px 0 6px; scroll-margin-top: 70px; }
+.ai-people-head .ai-h { scroll-margin-top: 70px; }
+.ai-people .idea-tip[hidden] { display: none; }
+.ai-persona { font-size: 11.5px; font-weight: 500; }
+.ai-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.ai-tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: #eaf0ff; color: #2a4bb5; }
+.ai-tag.neg { background: #f0f1f3; color: #666; }
+.ai-sum { font-weight: 500; }
+.ai-quote { margin: 6px 0 0; padding: 4px 0 4px 10px; border-left: 3px solid #d6def0; font-size: 13px; line-height: 1.55; color: #444; }
+.ai-na { font-size: 12.5px; margin: 12px 2px 0; }
+@media (max-width: 760px) { .ai-themes { grid-template-columns: 1fr; } .ai-q-text { font-size: 15.5px; } }

@@ -60,10 +60,11 @@ tools/build_surveys.py     사전 설문 xlsx (+ --post 인터뷰 후 설문 xls
 5. `data/overview.js` 갱신:
    - `OVERVIEW`: `updated`, `scope`, `summary`, `conclusions`(핵심 결론 3~5개, 근거 칩, `voices`: 근거가 되는 테스터 발언 `{ iv, about, text, find }` — text는 원문 그대로 짧게, 생략은 '…', find는 원문에 있는 고유 문구), `decisions`(결정 필요 Top 3), `findings`(근거 수치 포함), `userTypes.members`, `opportunities`(`{ key, text }`, key는 FEATURES key 또는 "general"), `betaChecks`
    - `VERDICTS`: 기능별 판정 배지(keep 유지 / improve 개선 / review 재검토) + 한 줄 결론 + 근거. 인터뷰가 늘면 근거 수치와 판정을 다시 검토합니다.
+   - `AI_EXPECT`: 새 인터뷰에서 AI 기대 질문 답변을 찾아 `people`에 `{ iv, summary, themes, quotes:[{text, find}] }` 추가(find는 원문 확인), 필요하면 `themes`·`conclusions` 갱신. 질문하지 않았으면 `notAsked`에.
    기능별 반응 분포·써본 뒤 관심도·통계·기준선 표는 interviews.js·surveys.js에서 자동 계산되므로 손댈 필요 없습니다.
 
 ## 전체 요약 화면 구성 (탭)
-요약(숫자 3개·핵심 결론·기능 판정[기능별 점수 = 인터뷰 직후 설문 관심도 평균, 자동 계산]·결정 필요) / 기능별 분석(판정·한 줄 결론·반응 분포·써본 뒤 관심도, 제목 클릭으로 정렬[모바일은 정렬 버튼], 행을 누르면 근거와 테스터별 반응) / 아이디어/제안(기능별로 묶은 종합 제안[OVERVIEW.opportunities의 key] + 테스터 제안[interviews.js features.suggestion], 기능 필터) / 사용자 유형·설문 / 참고 자료(핵심 발견 전문·기획 반영 후보·베타 확인·기준선).
+요약(숫자 3개·핵심 결론·기능 판정[기능별 점수 = 인터뷰 직후 설문 관심도 평균, 자동 계산]·결정 필요) / 기능별 분석(판정·한 줄 결론·반응 분포·써본 뒤 관심도, 제목 클릭으로 정렬[모바일은 정렬 버튼], 행을 누르면 근거와 테스터별 반응) / 아이디어/제안(기능별로 묶은 종합 제안[OVERVIEW.opportunities의 key] + 테스터 제안[interviews.js features.suggestion], 기능 필터) / 사용자 유형·설문 / AI 기대(인터뷰 질문 'AI 서비스를 제공한다면 어떤 기대?' 답변 모음: 종합 결론·비슷한 기대 묶음·인터뷰이별 답변, data/overview.js `AI_EXPECT`) / 참고 자료(핵심 발견 전문·기획 반영 후보·베타 확인·기준선).
 상단 '본 인터뷰만 보기' 토글(기본 꺼짐)은 리허설을 빼고 자동 집계 부분만 다시 계산합니다.
 6. `node tools/crypt.js enc` 로 암호화 → 로컬 확인 → 커밋·푸시 (main). assets·data 파일을 고치면 index.html의 `?v=` 값을 바꿔 캐시를 갱신합니다(gate.js 의 ?v= 값이 데이터·앱 파일에도 그대로 쓰임).
 
