@@ -262,6 +262,13 @@
       var go = function () { fillIdeaSrc(tip.getAttribute("data-iv")); };
       tip.addEventListener("mouseenter", go); tip.addEventListener("focusin", go);
     });
+    Array.prototype.forEach.call(main.querySelectorAll("[data-prefv]"), function (el) {
+      el.addEventListener("click", function () {
+        var k = el.getAttribute("data-prefv");
+        Array.prototype.forEach.call(main.querySelectorAll("[data-prefv]"), function (b) { b.classList.toggle("on", b === el); });
+        Array.prototype.forEach.call(main.querySelectorAll("[data-prefpane]"), function (p) { p.hidden = p.getAttribute("data-prefpane") !== k; });
+      });
+    });
     Array.prototype.forEach.call(main.querySelectorAll("[data-aif]"), function (el) {
       el.addEventListener("click", function () {
         var k = el.getAttribute("data-aif");
@@ -519,8 +526,81 @@
       });
       h += "</div></section>";
     }
+    h += renderTypePref(list);
     h += renderPostOverview(list);
     return h;
+  }
+
+  // 유형별 서비스 선호도 — 사용 의향·기능 관심도(인터뷰 후 설문) 자동 집계, 묶음/유형별 전환, 기능×그룹 히트맵
+  function renderTypePref(list) {
+    var POSTS = window.POST_SURVEYS || {}, PRES = window.SURVEYS || {};
+    var LS = { "매우 관심있음": 5, "관심있음": 4, "필요함": 4, "보통": 3, "관심없음": 2, "필요 없음": 2, "전혀 관심없음": 1 };
+    var sm = function (n) { return String(n || "").split(" (")[0].replace(/\.$/, "").trim(); };
+    var ids = {}; list.forEach(function (iv) { ids[iv.id] = 1; });
+    var types = OV.userTypes || [];
+    if (!types.length) return "";
+    var avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };
+    var f1 = function (v) { return v == null ? "-" : (Math.round(v * 10) / 10).toFixed(1); };
+    var pInt = function (src, id) { var d = src[id]; if (!d || !d.interest) return null; return avg(d.interest.map(function (x) { return LS[x.level]; }).filter(function (n) { return n; })); };
+    var featNames = [];
+    Object.keys(POSTS).forEach(function (id) { (POSTS[id].interest || []).forEach(function (x) { var k = sm(x.name); if (featNames.indexOf(k) < 0) featNames.push(k); }); });
+    function stats(members) {
+      var mem = members.filter(function (id) { return ids[id] && POSTS[id]; });
+      var r = avg(mem.map(function (id) { return parseFloat(POSTS[id].rating); }).filter(function (n) { return !isNaN(n); }));
+      var post = avg(mem.map(function (id) { return pInt(POSTS, id); }).filter(function (n) { return n != null; }));
+      var preM = mem.filter(function (id) { return PRES[id]; });
+      var pre = avg(preM.map(function (id) { return pInt(PRES, id); }).filter(function (n) { return n != null; }));
+      var postP = avg(preM.map(function (id) { return pInt(POSTS, id); }).filter(function (n) { return n != null; }));
+      var freq = {}; mem.forEach(function (id) { var f = POSTS[id].frequency || "-"; freq[f] = (freq[f] || 0) + 1; });
+      var feat = {}; featNames.forEach(function (k) {
+        feat[k] = avg(mem.map(function (id) { var x = (POSTS[id].interest || []).filter(function (y) { return sm(y.name) === k; })[0]; return x ? LS[x.level] : null; }).filter(function (n) { return n; }));
+      });
+      return { mem: mem, rating: r, post: post, delta: (pre != null && postP != null) ? postP - pre : null, freq: freq, feat: feat };
+    }
+    var allIds = []; types.forEach(function (t) { (t.members || []).forEach(function (id) { if (allIds.indexOf(id) < 0) allIds.push(id); }); });
+    var total = stats(allIds);
+    var groups = (OV.userGroups || []).map(function (g) {
+      var mem = []; types.forEach(function (t) { if ((g.types || []).indexOf(t.name) >= 0) mem = mem.concat(t.members || []); });
+      return { name: g.name, desc: g.desc || g.types.join(" · "), s: stats(mem) };
+    });
+    var typeRows = types.map(function (t) { return { name: t.name, desc: "", s: stats(t.members || []) }; });
+    function diff(v, base) { if (v == null || base == null) return ""; var d = Math.round((v - base) * 10) / 10; if (Math.abs(d) < 0.05) return '<span class="tp-diff">±0</span>'; return '<span class="tp-diff ' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + "</span>"; }
+    function bar(v) { return '<span class="tp-bar"><span style="width:' + (v == null ? 0 : Math.max(0, (v - 1) / 4 * 100)) + '%"></span></span>'; }
+    var FO = ["거의 매일", "주 1회 이상", "월 1~2회", "일이 생길 때만"];
+    function sortRows(rows) { return rows.slice().sort(function (a, b) { return (b.s.rating || 0) - (a.s.rating || 0) || (b.s.post || 0) - (a.s.post || 0); }); }
+    groups = sortRows(groups); typeRows = sortRows(typeRows);
+    function dfmt(d) { if (d == null) return '<span class="muted">-</span>'; var r = Math.round(d * 10) / 10; if (Math.abs(r) < 0.05) return '<span class="tp-delta">±0</span>'; return '<span class="tp-delta ' + (r > 0 ? "up" : "down") + '">' + (r > 0 ? "▲ +" : "▼ −") + Math.abs(r).toFixed(1) + "</span>"; }
+    function table(rows) {
+      var t = '<div class="table-wrap"><table class="tp-table"><thead><tr><th class="rowhead">그룹</th><th>사용 의향 <span class="sub">1~5</span></th><th>기능 관심도 <span class="sub">10개 기능 평균</span></th><th>써본 뒤 변화 <span class="sub">사전→사후</span></th><th>예상 사용 빈도</th></tr></thead><tbody>';
+      rows.forEach(function (r) {
+        var n = r.s.mem.length, thin = n < 2;
+        t += '<tr class="' + (thin ? "tp-thin" : "") + '"><td class="rowhead"><b>' + esc(r.name) + '</b> <span class="tp-n">' + n + "명" + (thin && n ? " · 참고" : "") + "</span>" + (r.desc ? '<div class="tp-desc">' + esc(r.desc) + "</div>" : "") +
+          '<div class="tp-mem">' + r.s.mem.map(function (id) { return '<a href="#/i/' + esc(id) + '">' + esc(byId(id).name) + "</a>"; }).join("") + "</div></td>" +
+          "<td>" + bar(r.s.rating) + "<b>" + f1(r.s.rating) + "</b>" + diff(r.s.rating, total.rating) + "</td>" +
+          "<td>" + bar(r.s.post) + "<b>" + f1(r.s.post) + "</b>" + diff(r.s.post, total.post) + "</td>" +
+          "<td>" + dfmt(r.s.delta) + "</td>" +
+          '<td class="tp-freq">' + FO.concat(Object.keys(r.s.freq).filter(function (k) { return FO.indexOf(k) < 0; })).filter(function (k) { return r.s.freq[k]; }).map(function (k) { return '<span class="chip">' + esc(k) + " " + r.s.freq[k] + "</span>"; }).join("") + "</td></tr>";
+      });
+      t += '<tr class="tp-total"><td class="rowhead"><b>전체</b> <span class="tp-n">' + total.mem.length + '명</span></td><td>' + bar(total.rating) + "<b>" + f1(total.rating) + "</b></td><td>" + bar(total.post) + "<b>" + f1(total.post) + "</b></td><td>" +
+        dfmt(total.delta) + "</td><td></td></tr>";
+      return t + "</tbody></table></div>";
+    }
+    function heat(rows) {
+      var t = '<div class="table-wrap"><table class="tp-heat"><thead><tr><th class="rowhead">기능</th>' + rows.map(function (r) { return "<th>" + esc(r.name) + '<div class="tp-n">' + r.s.mem.length + "명</div></th>"; }).join("") + "<th>전체</th></tr></thead><tbody>";
+      var cell = function (v, thin) { if (v == null) return '<td class="tp-cell empty">-</td>'; var a = Math.max(0, (v - 1) / 4); return '<td class="tp-cell' + (thin ? " thin" : "") + '" style="background:rgba(31,79,216,' + (0.08 + a * 0.82).toFixed(2) + ");color:" + (a > 0.55 ? "#fff" : "var(--text)") + '">' + f1(v) + "</td>"; };
+      featNames.forEach(function (k) {
+        t += '<tr><td class="rowhead">' + esc(k) + "</td>" + rows.map(function (r) { return cell(r.s.feat[k], r.s.mem.length < 2); }).join("") + cell(total.feat[k]) + "</tr>";
+      });
+      return t + "</tbody></table></div>";
+    }
+    var h = '<section class="section"><h2>유형별 서비스 선호도 <span class="sub">인터뷰 후 설문 · 자동 집계</span></h2>';
+    if (OV.typePrefNote) h += '<div class="card tp-note">' + esc(OV.typePrefNote) + "</div>";
+    var hasG = groups.length > 0;
+    h += '<div class="tp-switch" role="group">' + (hasG ? '<button type="button" class="sort-chip on" data-prefv="group">묶음 보기</button>' : "") + '<button type="button" class="sort-chip' + (hasG ? "" : " on") + '" data-prefv="type">유형별 보기</button></div>';
+    if (hasG) h += '<div data-prefpane="group">' + table(groups) + '<h3 class="tp-h3">기능별 관심도 히트맵</h3>' + heat(groups) + "</div>";
+    h += '<div data-prefpane="type"' + (hasG ? " hidden" : "") + ">" + table(typeRows) + '<h3 class="tp-h3">기능별 관심도 히트맵</h3>' + heat(typeRows) + "</div>";
+    h += '<p class="muted tp-foot">사용 의향은 \'실제로 블랙박스와 연결해 쓴다면 얼마나 쓸지\'(1~5), 기능 관심도는 인터뷰 직후 설문의 10개 기능 관심도(매우 관심 5 ~ 전혀 관심없음 1) 평균입니다. 써본 뒤 변화는 사전 설문이 있는 사람만 같은 기능으로 비교합니다. 숫자 옆 ±는 전체 평균과의 차이이고, 1명인 그룹은 흐리게 \'참고\'로 표시합니다. \'사고 났을 때, 알아서\'에는 사고분석·예상 수리비·위반 신고가 함께 묶여 있습니다.</p>';
+    return h + "</section>";
   }
 
   function ovRef(list) {
