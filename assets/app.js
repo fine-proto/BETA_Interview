@@ -406,7 +406,7 @@
       h += '<tr class="frow" data-fkey="' + esc(F.key) + '"><td class="rowhead"><a href="#/f/' + esc(F.key) + '">' + esc(F.name) + ' <span class="caret">›</span></a></td><td>' + badge(v.badge) + "</td><td>" + esc(v.line || "") + "</td><td>" + sentiDist(list, F.key) + "</td><td>" + interestCell(PI[F.key]) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += '<p class="muted" style="font-size:12px;margin:8px 2px 0">써본 뒤 관심도: 인터뷰 직후 설문의 \'먼저 써보고 싶은 기능\' 평균(5점). ▲▼는 사전 설문보다 오르거나 내린 사람 수입니다. 설문 문항이 없는 기능(위반 신고)은 인터뷰 반응으로 계산합니다(긍정 5·조건부/중립 3·부정 1).</p>';
+    h += '<p class="muted" style="font-size:12px;margin:8px 2px 0">써본 뒤 관심도: 인터뷰 직후 설문의 \'먼저 써보고 싶은 기능\' 평균(5점). ▲▼는 사전 설문보다 오르거나 내린 사람 수입니다. 설문 문항이 없는 기능(위반 신고·예상 수리비)은 인터뷰 반응으로 계산합니다(긍정 5·조건부/중립 3·부정 1).</p>';
     return h;
   }
 
@@ -1434,7 +1434,7 @@
     } else {
       var SV = { pos: 5, mix: 3, neu: 3, neg: 1 }, ss = 0, sn = 0;
       list.forEach(function (iv) { var f = featOf(iv, key); if (f && SV[f.sentiment] != null) { ss += SV[f.sentiment]; sn++; } });
-      s2 = '<div class="card fp-stat"><div class="fp-num">' + (sn ? r1(ss / sn) : "-") + '<small> / 5</small></div><div class="fp-lbl">인터뷰 반응 점수<br>(설문 문항 없음 · 긍정 5·조건부/중립 3·부정 1)</div></div>';
+      s2 = '<div class="card fp-stat"><div class="fp-num">' + (sn ? r1(ss / sn) : "-") + '<small> / 5</small></div><div class="fp-lbl">인터뷰 반응 점수<br>(' + (key === "repair" ? "설문은 사고 분석과 한 문항으로 묶여 있음" : "설문 문항 없음") + ' · 긍정 5·조건부/중립 3·부정 1)</div></div>';
     }
     var s3 = C.stat ? '<div class="card fp-stat"><div class="fp-num">' + esc(C.stat.num) + "<small>" + esc(C.stat.unit || "") + '</small></div><div class="fp-lbl">' + esc(C.stat.label) + "</div></div>"
       : '<div class="card fp-stat"><div class="fp-num">' + tips.length + '<small>건</small></div><div class="fp-lbl">테스터 제안' + (opps.length ? " · 종합 제안 " + opps.length + "건" : "") + "</div></div>";
