@@ -297,8 +297,7 @@
     Array.prototype.forEach.call(main.querySelectorAll("tr.frow"), function (tr) {
       tr.addEventListener("click", function (e) {
         if (e.target.closest("a")) return;
-        var d = tr.nextElementSibling; var open = d.hidden;
-        d.hidden = !open; tr.classList.toggle("open", open);
+        location.hash = "#/f/" + tr.getAttribute("data-fkey");
       });
     });
   }
@@ -350,7 +349,7 @@
     ["keep", "improve", "review"].forEach(function (k) {
       groups[k].sort(function (a, b) { return topScore(b) - topScore(a); });
       h += '<div class="vsum-col ' + k + '"><div class="vsum-head">' + badge(k) + ' <b>' + groups[k].length + "</b></div>" +
-        groups[k].map(function (F) { return '<a class="vsum-item" href="#/?tab=features"><span class="vsum-row"><span class="vsum-name">' + esc(F.name) + '</span><span class="vscores">' + scoreHtml(F) + '</span></span><span class="muted">' + esc((V[F.key] || {}).line || "") + "</span></a>"; }).join("") + "</div>";
+        groups[k].map(function (F) { return '<a class="vsum-item" href="#/f/' + F.key + '"><span class="vsum-row"><span class="vsum-name">' + esc(F.name) + '</span><span class="vscores">' + scoreHtml(F) + '</span></span><span class="muted">' + esc((V[F.key] || {}).line || "") + "</span></a>"; }).join("") + "</div>";
     });
     h += "</div></section>";
 
@@ -394,7 +393,7 @@
       return '<th class="sortable' + (on ? " on" : "") + '" data-sort="' + key + '" title="' + esc(tip) + '"><span>' + label + '</span> <span class="sort-ic">' + arrow + "</span></th>";
     };
     var h = '<div class="legend">' + ["pos", "mix", "neu", "neg"].map(senti).join("") +
-      '<span class="muted" style="margin-left:6px">행을 누르면 판정 근거와 테스터별 반응이 펼쳐집니다. 제목을 누르면 정렬됩니다.</span></div>';
+      '<span class="muted" style="margin-left:6px">행을 누르면 기능별 정리 페이지(판정 근거·핵심 결론·테스터별 반응·설문 변화)로 이동합니다. 제목을 누르면 정렬됩니다.</span></div>';
     h += VERDICT_GUIDE;
     h += '<div class="sortbar"><span class="muted">정렬</span>' + [["interest", "관심도"], ["reaction", "인터뷰 반응"], ["badge", "판정"], ["name", "기능명"]].map(function (o) {
       var on = ftSort.key === o[0];
@@ -404,14 +403,7 @@
       th("reaction", "인터뷰 반응 (" + list.length + "명)", "긍정 1, 조건부 0.5, 중립·부정 0으로 계산한 평균") + th("interest", "써본 뒤 관심도", "인터뷰 직후 설문 평균(5점). 문항이 둘이면 높은 쪽 기준") + "</tr></thead><tbody>";
     feats.forEach(function (F) {
       var v = V[F.key] || {};
-      h += '<tr class="frow"><td class="rowhead">' + esc(F.name) + ' <span class="caret">▾</span></td><td>' + badge(v.badge) + "</td><td>" + esc(v.line || "") + "</td><td>" + sentiDist(list, F.key) + "</td><td>" + interestCell(PI[F.key]) + "</td></tr>";
-      h += '<tr class="fdetail" hidden><td colspan="5">' +
-        (v.why ? '<div class="why"><b>판정 근거</b> ' + esc(v.why) + "</div>" : "") +
-        '<div class="who-grid">' + list.map(function (iv) {
-          var f = featOf(iv, F.key);
-          return '<div class="who"><div class="who-head"><a href="#/i/' + esc(iv.id) + '">' + esc(iv.name) + "</a> " + senti(f ? f.sentiment : "na") + "</div>" +
-            "<p>" + esc(f ? f.reaction : "응답 없음") + "</p>" + (f && f.suggestion ? '<p class="sugg">제안 · ' + esc(f.suggestion) + "</p>" : "") + "</div>";
-        }).join("") + "</div></td></tr>";
+      h += '<tr class="frow" data-fkey="' + esc(F.key) + '"><td class="rowhead"><a href="#/f/' + esc(F.key) + '">' + esc(F.name) + ' <span class="caret">›</span></a></td><td>' + badge(v.badge) + "</td><td>" + esc(v.line || "") + "</td><td>" + sentiDist(list, F.key) + "</td><td>" + interestCell(PI[F.key]) + "</td></tr>";
     });
     h += "</tbody></table></div>";
     h += '<p class="muted" style="font-size:12px;margin:8px 2px 0">써본 뒤 관심도: 인터뷰 직후 설문의 \'먼저 써보고 싶은 기능\' 평균(5점). ▲▼는 사전 설문보다 오르거나 내린 사람 수입니다. 설문 문항이 없는 기능(위반 신고)은 인터뷰 반응으로 계산합니다(긍정 5·조건부/중립 3·부정 1).</p>';
@@ -1368,15 +1360,203 @@
     });
     return { path: path, params: params };
   }
+  // ---------- 기능별 상세 페이지 (#/f/<key>) ----------
+  function typeOfIv(id) {
+    var T = (OV.userTypes || []);
+    for (var i = 0; i < T.length; i++) if ((T[i].members || []).indexOf(id) >= 0) return T[i].name;
+    return "";
+  }
+  function featQuote(iv, key) {
+    var terms = featCore(key).concat(featAliases(key)).map(norm).filter(function (t) { return t.length >= 2; });
+    var qs = (iv.quotes || []).map(quoteObj).filter(function (q) {
+      var head = norm(String(q.topic || "").split("·")[0]);
+      return head && terms.some(function (t) { return head.indexOf(t) >= 0 || t.indexOf(head) >= 0; });
+    });
+    return qs[0] || null;
+  }
+  function surveyDist(list, key) {
+    var MAP = window.SURVEY_MENU_MAP || {}, POSTS = window.POST_SURVEYS || {}, PRES = window.SURVEYS || {};
+    var menus = Object.keys(MAP).filter(function (m) { return (MAP[m] || []).indexOf(key) >= 0; });
+    return menus.map(function (m) {
+      var pre = {}, post = {}, np = 0, nq = 0, sp = 0, sq = 0, up = [], down = [];
+      LEVELS.forEach(function (l) { pre[l] = 0; post[l] = 0; });
+      list.forEach(function (iv) {
+        var P = POSTS[iv.id]; if (!P) return;
+        var a = null, b = null;
+        (P.interest || []).forEach(function (it) { if (shortMenu(it.name) === m) a = it.level; });
+        (PRES[iv.id] ? PRES[iv.id].interest : []).forEach(function (it) { if (shortMenu(it.name) === m) b = it.level; });
+        var LA = { "필요함": "관심있음", "필요 없음": "관심없음" }; a = LA[a] || a; b = LA[b] || b;
+        if (a && post[a] != null) { post[a]++; nq++; sq += lvScore(a); }
+        if (b && pre[b] != null) { pre[b]++; np++; sp += lvScore(b); }
+        if (a && b) { if (lvScore(a) > lvScore(b)) up.push(iv.name); else if (lvScore(a) < lvScore(b)) down.push(iv.name); }
+      });
+      return { menu: m, pre: pre, post: post, np: np, nq: nq, preAvg: np ? sp / np : null, postAvg: nq ? sq / nq : null, up: up, down: down };
+    }).filter(function (d) { return d.nq; });
+  }
+  function distBar(counts, n) {
+    var cols = ["#173aa6", "#3b6cf0", "#9db6f7", "#c9ced8", "#a3aab8"];
+    return '<div class="fp-dist">' + LEVELS.map(function (l, i) {
+      return counts[l] ? '<div style="width:' + (counts[l] / n * 100) + "%;background:" + cols[i] + '" title="' + esc(l) + " " + counts[l] + '명">' + counts[l] + "</div>" : "";
+    }).join("") + "</div>";
+  }
+  function r1(x) { return Math.round(x * 10) / 10; }
+
+  function renderFeature(key) {
+    var F = null; FEATURES.forEach(function (x) { if (x.key === key) F = x; });
+    if (!F) { main.innerHTML = '<div class="empty">해당 기능을 찾을 수 없습니다. <a href="#/?tab=features" style="color:var(--brand)">기능별 분석으로</a></div>'; return; }
+    var V = (window.VERDICTS || {})[key] || {}, C = (window.FEATURE_PAGES || {})[key] || {};
+    var list = ovList(), all = sorted(), byIv = {};
+    list.forEach(function (iv) { byIv[iv.id] = iv; });
+    var mains = list.filter(function (i) { return i.type !== "리허설"; });
+    var cnt = { pos: 0, mix: 0, neu: 0, neg: 0, na: 0 };
+    list.forEach(function (iv) { var f = featOf(iv, key); cnt[f ? f.sentiment || "na" : "na"]++; });
+    var mainPos = mains.filter(function (iv) { var f = featOf(iv, key); return f && f.sentiment === "pos"; }).length;
+    var mainAns = mains.filter(function (iv) { var f = featOf(iv, key); return f && f.sentiment && f.sentiment !== "na"; }).length;
+    var SD = surveyDist(list, key);
+    var opps = (OV.opportunities || []).filter(function (x) { return typeof x !== "string" && x.key === key; }).map(oppText);
+    var tips = [];
+    list.forEach(function (iv) { var f = featOf(iv, key); if (f && f.suggestion) tips.push({ iv: iv, f: f }); });
+
+    var h = '<a class="fp-back" href="#/?tab=features">← 기능별 분석</a>';
+    h += '<section class="card hero fp-hero"><div class="eyebrow">기능별 정리</div><h1>' + esc(F.name) + "</h1>" +
+      '<div class="meta-row"><span><b>인터뷰</b> ' + list.length + "명" + (onlyMain ? " (본 인터뷰만)" : " (본 인터뷰 " + mains.length + " · 리허설 " + (list.length - mains.length) + ")") + "</span>" +
+      (OV.updated ? "<span><b>최종 반영</b> " + esc(OV.updated) + "</span>" : "") + "</div>" +
+      (C.lead ? '<p class="lead">' + esc(C.lead) + "</p>" : "") + "</section>";
+
+    // 숫자 3개
+    var s1 = '<div class="card fp-stat"><div class="fp-num">' + mainPos + "<small> / " + mainAns + '명</small></div><div class="fp-lbl">본 인터뷰에서 긍정 반응<br>' +
+      ["mix", "neu", "neg"].filter(function (k) { return cnt[k]; }).map(function (k) { return SENTI[k] + " " + cnt[k]; }).join(" · ") + (list.length - mains.length && !onlyMain ? " (리허설 포함)" : "") + "</div></div>";
+    var s2;
+    if (SD.length) {
+      var d = SD[0];
+      s2 = '<div class="card fp-stat"><div class="fp-num">' + (d.preAvg != null ? r1(d.preAvg) + " → " : "") + r1(d.postAvg) + '</div><div class="fp-lbl">\'' + esc(d.menu) + "' 관심도(5점)<br>" +
+        (d.preAvg != null ? "사전 설문 → 써본 뒤 · " : "써본 뒤 · ") + d.nq + "명, " + d.up.length + "명 상승·" + d.down.length + "명 하락</div></div>";
+    } else {
+      var SV = { pos: 5, mix: 3, neu: 3, neg: 1 }, ss = 0, sn = 0;
+      list.forEach(function (iv) { var f = featOf(iv, key); if (f && SV[f.sentiment] != null) { ss += SV[f.sentiment]; sn++; } });
+      s2 = '<div class="card fp-stat"><div class="fp-num">' + (sn ? r1(ss / sn) : "-") + '<small> / 5</small></div><div class="fp-lbl">인터뷰 반응 점수<br>(설문 문항 없음 · 긍정 5·조건부/중립 3·부정 1)</div></div>';
+    }
+    var s3 = C.stat ? '<div class="card fp-stat"><div class="fp-num">' + esc(C.stat.num) + "<small>" + esc(C.stat.unit || "") + '</small></div><div class="fp-lbl">' + esc(C.stat.label) + "</div></div>"
+      : '<div class="card fp-stat"><div class="fp-num">' + tips.length + '<small>건</small></div><div class="fp-lbl">테스터 제안' + (opps.length ? " · 종합 제안 " + opps.length + "건" : "") + "</div></div>";
+    h += '<div class="fp-stats">' + s1 + s2 + s3 + "</div>";
+
+    // 판정
+    if (V.badge) {
+      h += '<div class="card fp-verdict ' + V.badge + '">' + badge(V.badge) + "<div><b>" + esc(V.line || "") + "</b>" +
+        (C.verdictNote ? '<div class="muted">' + esc(C.verdictNote) + "</div>" : "") +
+        (V.why ? '<details class="fp-why"><summary>판정 근거 보기</summary><p>' + esc(V.why) + "</p></details>" : "") + "</div></div>";
+    }
+    if (onlyMain) h += '<div class="note" style="margin:12px 0 0">리허설을 빼고 집계했습니다. 판정·정리 문구는 전체 인터뷰 기준입니다.</div>';
+
+    var qHtml = function (q) {
+      var iv = byId(q.iv); if (!iv) return "";
+      return '<blockquote class="fp-quote"><a href="#" class="fp-q" data-iv="' + esc(q.iv) + '" data-find="' + esc(q.find || "") + '">"' + esc(q.text) + '"</a><cite><a href="#/i/' + esc(iv.id) + '">' + esc(iv.name) + "</a></cite></blockquote>";
+    };
+    // 핵심 결론
+    if ((C.conclusions || []).length) {
+      h += '<h2 class="fp-h2">핵심 결론</h2><div class="fp-concl">' + C.conclusions.map(function (c, i) {
+        return '<div class="card"><h3>' + (i + 1) + ". " + esc(c.title) + "</h3><p>" + esc(c.body) + "</p>" + (c.quotes || []).map(qHtml).join("") +
+          ((c.chips || []).length ? '<div class="fp-chips">' + c.chips.map(function (t) { return '<span class="tag">' + esc(t) + "</span>"; }).join("") + "</div>" : "") + "</div>";
+      }).join("") + "</div>";
+    }
+    // 용도 묶음
+    if (C.groups) {
+      h += '<h2 class="fp-h2">' + esc(C.groups.title) + '</h2><div class="card fp-groups">' + C.groups.rows.map(function (r) {
+        var n = r.ivs.filter(function (id) { return byIv[id]; }).length;
+        return '<div class="fp-grow"><div><b>' + esc(r.label) + '</b> <span class="muted">' + n + '명</span><div class="fp-bar"><i style="width:' + (list.length ? n / list.length * 100 : 0) + '%"></i></div></div><div>' + esc(r.desc) + "</div></div>";
+      }).join("") + (C.groups.note ? '<p class="muted fp-note">' + esc(C.groups.note) + "</p>" : "") + "</div>";
+    }
+    // 우려·요청
+    if ((C.concerns || []).length || (C.requests || []).length) {
+      var li = function (arr) { return '<ul class="fp-list">' + arr.map(function (x) { return "<li><b>" + esc(x.h) + "</b> — " + esc(x.text) + "</li>"; }).join("") + "</ul>"; };
+      h += '<h2 class="fp-h2">우려와 개선 요청</h2><div class="fp-two">' +
+        ((C.concerns || []).length ? '<div class="card"><h3>우려</h3>' + li(C.concerns) + "</div>" : "") +
+        ((C.requests || []).length ? '<div class="card"><h3>개선 요청</h3>' + li(C.requests) + "</div>" : "") + "</div>";
+    }
+    // 추가 묶음
+    (C.sections || []).forEach(function (s) {
+      h += '<h2 class="fp-h2">' + esc(s.title) + '</h2><div class="card">' + (s.body ? "<p style=\"margin-top:0\">" + esc(s.body) + "</p>" : "") +
+        ((s.bullets || []).length ? '<ul class="fp-list">' + s.bullets.map(function (x) { return "<li><b>" + esc(x.h) + "</b> — " + esc(x.text) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+    });
+    // 제안 (정리 내용이 없는 기능, 또는 종합 제안이 있을 때)
+    if (opps.length || (!C.requests && tips.length)) {
+      h += '<h2 class="fp-h2">제안</h2><div class="fp-two">';
+      if (opps.length) h += '<div class="card"><h3>종합 제안</h3><ul class="fp-list">' + opps.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+      if (tips.length) h += '<div class="card"><h3>테스터 제안 ' + tips.length + '</h3><ul class="fp-list">' + tips.map(function (x) {
+        return '<li><a href="#/i/' + esc(x.iv.id) + '">' + esc(x.iv.name) + "</a> — " + esc(x.f.suggestion) + "</li>";
+      }).join("") + "</ul></div>";
+      h += "</div>";
+    }
+
+    // 테스터별 반응
+    var filt = [["all", "전체", list.length]].concat(["pos", "mix", "neu", "neg", "na"].filter(function (k) { return cnt[k]; }).map(function (k) { return [k, SENTI[k], cnt[k]]; }));
+    h += '<h2 class="fp-h2">테스터별 반응</h2><div class="fp-filter">' + filt.map(function (f, i) {
+      return '<button type="button" class="sort-chip' + (i ? "" : " on") + '" data-fpf="' + f[0] + '">' + f[1] + " <b>" + f[2] + "</b></button>";
+    }).join("") + "</div>";
+    h += '<div class="table-wrap"><table class="fp-table"><thead><tr><th style="width:150px">테스터</th><th style="width:80px">반응</th><th>' + (C.rows ? "반응 요약" : "반응") + '</th><th style="width:28%">발언</th></tr></thead><tbody>';
+    list.forEach(function (iv) {
+      var f = featOf(iv, key), s = f ? f.sentiment || "na" : "na";
+      var txt = (C.rows && C.rows[iv.id]) || (f ? f.reaction : "응답 없음");
+      var q = (C.rowQuotes && C.rowQuotes[iv.id]) || featQuote(iv, key);
+      h += '<tr data-s="' + s + '"><td class="fp-who"><a href="#/i/' + esc(iv.id) + '">' + esc(iv.name) + "</a>" + (iv.type === "리허설" ? ' <span class="badge rehearsal">리허설</span>' : "") +
+        '<span class="muted">' + esc(typeOfIv(iv.id) || "") + "</span></td><td>" + senti(s) + "</td><td>" + esc(txt) +
+        (f && f.suggestion && !C.rows ? '<div class="sugg">제안 · ' + esc(f.suggestion) + "</div>" : "") + "</td>" +
+        '<td class="fp-qcell">' + (q ? '<a href="#" class="fp-q" data-iv="' + esc(iv.id) + '" data-find="' + esc(q.find || "") + '">"' + esc(q.text) + '"</a>' : '<span class="muted">—</span>') + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+
+    // 설문 분포
+    if (SD.length) {
+      h += '<h2 class="fp-h2">설문 — 관심도 변화</h2>';
+      SD.forEach(function (d) {
+        h += '<div class="card fp-survey"><h3>' + esc(d.menu) + "</h3>" +
+          (d.np ? '<div class="fp-srow"><span>사전 설문 <b>' + r1(d.preAvg) + "</b></span>" + distBar(d.pre, d.np) + "</div>" : "") +
+          '<div class="fp-srow"><span>써본 뒤 <b>' + r1(d.postAvg) + "</b></span>" + distBar(d.post, d.nq) + "</div>" +
+          '<div class="fp-legend">' + LEVELS.map(function (l, i) { return '<span><i style="background:' + ["#173aa6", "#3b6cf0", "#9db6f7", "#c9ced8", "#a3aab8"][i] + '"></i>' + esc(l) + "</span>"; }).join("") + "</div>" +
+          '<p class="muted fp-note">' + d.nq + "명 기준. " + (d.up.length ? "오른 사람 " + d.up.length + "명(" + d.up.map(esc).join("·") + ")" : "오른 사람 없음") + ", " +
+          (d.down.length ? "내려간 사람 " + d.down.length + "명(" + d.down.map(esc).join("·") + ")" : "내려간 사람 없음") + "." +
+          (/\(/.test(d.menu) || key === "ai_analysis" ? " 이 문항은 사고 영상 분석·예상 수리비·위반 신고를 묶어서 물었습니다." : "") + "</p></div>";
+      });
+    } else {
+      h += '<p class="muted fp-note" style="margin-top:20px">이 기능은 인터뷰 후 설문에 별도 문항이 없어 설문 분포를 보여주지 않습니다.</p>';
+    }
+    h += '<p class="muted fp-note" style="margin-top:24px">반응 구분(긍정·조건부·중립·부정)은 인터뷰 요약 기준이며, 발언은 녹취 원문 그대로입니다. 발언을 누르면 원문 위치로 이동합니다.</p>';
+    main.innerHTML = h;
+
+    Array.prototype.forEach.call(main.querySelectorAll("[data-fpf]"), function (b) {
+      b.addEventListener("click", function () {
+        var k = b.getAttribute("data-fpf");
+        Array.prototype.forEach.call(main.querySelectorAll("[data-fpf]"), function (x) { x.classList.toggle("on", x === b); });
+        Array.prototype.forEach.call(main.querySelectorAll(".fp-table tbody tr"), function (tr) { tr.hidden = k !== "all" && tr.getAttribute("data-s") !== k; });
+      });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll(".fp-q"), function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var id = a.getAttribute("data-iv"), find = a.getAttribute("data-find");
+        loadTranscript(id, function (turns) {
+          var i = findTurn(turns, find);
+          location.hash = trLink(id, i >= 0 ? turns[i].t : "", find).slice(1);
+        });
+      });
+    });
+  }
+
   function route() {
     document.body.classList.remove("nav-open");
     var H = parseHash();
     var m = /^\/i\/([^/]+)(\/transcript)?$/.exec(H.path);
+    var fm = /^\/f\/([^/]+)$/.exec(H.path);
     if (H.path !== "/search") document.getElementById("gSearch").value = "";
     if (H.path === "/search") {
       renderNav(null, false);
       document.title = "검색: " + (H.params.q || "") + " · FINE Alaseo 베타 사전 인터뷰";
       renderSearch(H.params.q || "");
+    } else if (fm) {
+      renderNav(null, true);
+      var fk = decodeURIComponent(fm[1]);
+      document.title = featName(fk) + " · FINE Alaseo 베타 사전 인터뷰";
+      renderFeature(fk);
     } else if (m) {
       var iv = byId(decodeURIComponent(m[1]));
       renderNav(iv ? iv.id : null, false);
