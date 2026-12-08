@@ -1399,7 +1399,7 @@
       return counts[l] ? '<div style="width:' + (counts[l] / n * 100) + "%;background:" + cols[i] + '" title="' + esc(l) + " " + counts[l] + '명">' + counts[l] + "</div>" : "";
     }).join("") + "</div>";
   }
-  function r1(x) { return Math.round(x * 10) / 10; }
+  function r1(x) { return (Math.round(x * 10) / 10).toFixed(1); }
 
   function renderFeature(key) {
     var F = null; FEATURES.forEach(function (x) { if (x.key === key) F = x; });
