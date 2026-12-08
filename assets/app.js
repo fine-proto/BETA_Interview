@@ -1063,23 +1063,118 @@
     return "other";
   }
 
+  // ---------- transcript editing (편집 모드) ----------
+  // 편집은 관리자 비밀번호 확인 후에만 열립니다(비밀번호 원문은 저장하지 않고 SHA-256 값만 비교).
+  // 고친 원문은 이 브라우저(localStorage)에만 임시 저장되고, '수정본 내보내기' 파일을 받아 반영합니다.
+  var EDIT_HASH = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918";
+  var EDIT_KEY = "fineTrEdits.v1";
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function editUnlocked() { return ssGet("fineEditOk") === "1"; }
+  function editOn() { return editUnlocked() && ssGet("fineEditOn") === "1"; }
+  function loadEdits() { try { return JSON.parse(localStorage.getItem(EDIT_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function saveEdits(all) { try { localStorage.setItem(EDIT_KEY, JSON.stringify(all)); return true; } catch (e) { return false; } }
+  function editCount(rec) {
+    if (!rec) return 0;
+    var n = rec.del || 0;
+    (rec.turns || []).forEach(function (x) { if (x._e || x._n) n++; });
+    return n;
+  }
+  function sha256hex(s) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  }
+  function askEditPassword(done) {
+    var wrap = document.createElement("div");
+    wrap.className = "ed-modal";
+    wrap.innerHTML = '<form class="ed-modal-box"><h3>원문 편집</h3><p class="muted">편집용 비밀번호를 입력해 주세요.</p>' +
+      '<input type="password" class="tr-search" autocomplete="off" placeholder="비밀번호">' +
+      '<div class="ed-err"></div><div class="ed-actions"><button type="submit" class="btn primary">확인</button><button type="button" class="btn ed-x">취소</button></div></form>';
+    document.body.appendChild(wrap);
+    var inp = wrap.querySelector("input"), err = wrap.querySelector(".ed-err");
+    function close() { wrap.remove(); }
+    wrap.querySelector(".ed-x").onclick = close;
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+    wrap.querySelector("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      sha256hex(inp.value || "").then(function (h) {
+        if (h === EDIT_HASH) { ssSet("fineEditOk", "1"); close(); done(); }
+        else { err.textContent = "비밀번호가 맞지 않습니다."; inp.select(); }
+      }).catch(function () { err.textContent = "이 브라우저에서는 확인할 수 없습니다(https 필요)."; });
+    });
+    inp.focus();
+  }
+  function exportEdits() {
+    var all = loadEdits(), ids = Object.keys(all).filter(function (k) { return editCount(all[k]) > 0; });
+    if (!ids.length) { alert("내보낼 수정 내용이 없습니다."); return; }
+    var out = { format: "fine-transcript-edits", version: 1, exported: new Date().toISOString(), interviews: {} };
+    ids.forEach(function (id) { out.interviews[id] = { name: all[id].name, edits: editCount(all[id]), del: all[id].del || 0, turns: all[id].turns }; });
+    var d = new Date(), stamp = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + "_" + ("0" + d.getHours()).slice(-2) + ("0" + d.getMinutes()).slice(-2);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+    a.download = "원문수정본_" + stamp + ".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
   function renderTranscript(iv, params) {
     var at = params.at || "", hl = params.hl || "";
+    var EDIT = editOn();
     main.innerHTML =
       '<section class="card hero"><div class="detail-head"><div>' +
       '<div class="eyebrow">인터뷰 원문</div><h1>' + esc(iv.name) + " " + typeBadge(iv) + "</h1>" +
       '<div class="meta-row"><span><b>일시</b> ' + esc(fmtDate(iv.date, iv.time)) + "</span>" +
       (iv.duration ? "<span><b>소요</b> " + esc(iv.duration) + "</span>" : "") + "</div>" +
       '<p class="muted" style="margin:0;font-size:13px">녹취 자동 변환본입니다. 인식 오류가 있을 수 있고, 진행자는 \'진행자\', 그 외 실명은 성+OO로 표기했습니다.</p></div>' +
-      '<a class="btn" href="#/i/' + esc(iv.id) + '">← 요약으로</a></div></section>' +
+      '<div class="ed-head-btns"><button class="btn" id="edToggle">' + (EDIT ? "편집 끝내기" : "✎ 원문 편집") + '</button>' +
+      '<a class="btn" href="#/i/' + esc(iv.id) + '">← 요약으로</a></div></div></section>' +
+      (EDIT ? '<div class="ed-bar" id="edBar"></div>' : "") +
       '<div class="tr-toolbar"><input class="tr-search" id="trSearch" type="search" placeholder="이 원문에서 검색 (예: 문콕, 과실, 가치봄)">' +
       '<div class="tr-filter" id="trFilter"></div><span class="tr-count" id="trCount"></span></div>' +
-      '<div class="turns" id="turns"><div class="loading">원문을 불러오는 중…</div></div>';
+      '<div class="turns' + (EDIT ? " editing-mode" : "") + '" id="turns"><div class="loading">원문을 불러오는 중…</div></div>';
+
+    document.getElementById("edToggle").addEventListener("click", function () {
+      if (EDIT) { ssSet("fineEditOn", null); renderTranscript(iv, params); return; }
+      function on() { ssSet("fineEditOn", "1"); renderTranscript(iv, params); }
+      if (editUnlocked()) on(); else askEditPassword(on);
+    });
 
     loadTranscript(iv.id, function (turns) {
       var box = document.getElementById("turns");
       if (!box) return;
       if (!turns) { box.innerHTML = '<div class="empty">원문 파일이 아직 없습니다.</div>'; return; }
+
+      var all = EDIT ? loadEdits() : null;
+      var rec = EDIT ? (all[iv.id] || null) : null;
+      var work = EDIT ? (rec ? rec.turns : JSON.parse(JSON.stringify(turns))) : turns;
+      var editing = -1;
+
+      function persist() {
+        all = loadEdits();
+        if (!rec) rec = { name: iv.name, turns: work, del: 0 };
+        rec.turns = work; rec.updated = new Date().toISOString();
+        if (editCount(rec) > 0) all[iv.id] = rec; else delete all[iv.id];
+        if (!saveEdits(all)) alert("브라우저 저장 공간에 저장하지 못했습니다. '수정본 내보내기'로 파일을 먼저 받아 두세요.");
+        drawBar();
+      }
+      function drawBar() {
+        var bar = document.getElementById("edBar"); if (!bar) return;
+        var allE = loadEdits(), n = editCount(allE[iv.id]), others = 0;
+        Object.keys(allE).forEach(function (k) { if (k !== iv.id && editCount(allE[k]) > 0) others++; });
+        bar.innerHTML = '<div><b>편집 모드</b> · 발화를 누르면 고칠 수 있습니다. 이 인터뷰 수정 <b>' + n + "곳</b>" +
+          (others ? " · 다른 인터뷰 " + others + "건에도 수정이 있습니다" : "") +
+          '<div class="muted" style="font-size:12.5px">고친 내용은 이 브라우저에만 임시 저장됩니다. 다 고치면 \'수정본 내보내기\'로 파일을 받아 전달해 주세요(모든 인터뷰의 수정이 한 파일에 담깁니다).</div></div>' +
+          '<div class="ed-actions"><button class="btn primary" id="edExport">수정본 내보내기</button>' +
+          (n ? '<button class="btn" id="edReset">이 인터뷰 되돌리기</button>' : "") + "</div>";
+        document.getElementById("edExport").onclick = exportEdits;
+        var r = document.getElementById("edReset");
+        if (r) r.onclick = function () {
+          if (!confirm(iv.name + " 원문의 수정 " + n + "곳을 모두 지우고 원래대로 되돌릴까요?")) return;
+          var a2 = loadEdits(); delete a2[iv.id]; saveEdits(a2);
+          rec = null; work = JSON.parse(JSON.stringify(turns)); editing = -1; drawBar(); draw();
+        };
+      }
 
       var speakers = [];
       turns.forEach(function (t) { if (t.s && t.s !== SEC && speakers.indexOf(t.s) < 0) speakers.push(t.s); });
@@ -1087,28 +1182,84 @@
       document.getElementById("trFilter").innerHTML = ['<button class="on" data-sp="">전체</button>']
         .concat(speakers.map(function (s) { return '<button data-sp="' + esc(s) + '">' + esc(s) + "</button>"; })).join("");
 
+      function editorHtml(t, i) {
+        var opts = speakers.concat([SEC]);
+        if (t.s && opts.indexOf(t.s) < 0) opts.unshift(t.s);
+        return '<div class="turn ed-open" data-i="' + i + '"><div class="turn-who">' +
+          '<select class="ed-sp">' + opts.map(function (s) { return '<option' + (s === t.s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select>" +
+          '<input class="ed-time" value="' + esc(t.t || "") + '" placeholder="00:00"></div>' +
+          '<div><textarea class="ed-text" rows="' + Math.min(14, Math.max(3, Math.ceil((t.x || "").length / 55) + 1)) + '">' + esc(t.x || "") + "</textarea>" +
+          '<div class="ed-actions"><button class="btn primary" data-act="save">저장</button><button class="btn" data-act="cancel">취소</button>' +
+          '<span class="ed-sep"></span><button class="btn" data-act="add">아래에 발화 추가</button><button class="btn ed-danger" data-act="del">이 발화 삭제</button></div></div></div>';
+      }
+
       function draw() {
         var q = (document.getElementById("trSearch").value || "").trim();
         var nq = norm(q);
         var shown = 0, hits = 0, html = "";
-        turns.forEach(function (t, i) {
+        work.forEach(function (t, i) {
+          if (EDIT && i === editing) { shown++; html += editorHtml(t, i); return; }
           var visible = (!activeSp || t.s === activeSp);
           if (nq) {
             var c = norm(t.x).split(nq).length - 1;
             if (!c) visible = false; else hits += c;
           }
           if (visible) shown++;
+          var mark = EDIT && (t._e || t._n) ? " edited" : "";
           if (t.s === SEC) {
-            html += '<div class="turn-sec' + ((nq || activeSp) ? " hide" : "") + '">' + esc(t.x) + "</div>";
+            html += '<div class="turn-sec' + mark + ((nq || activeSp) ? " hide" : "") + '" data-i="' + i + '">' + esc(t.x) + "</div>";
             return;
           }
           var focus = at && t.t === at && !nq;
-          html += '<div class="turn ' + roleOf(t.s, iv) + (visible ? "" : " hide") + (focus ? " focus" : "") + '" data-i="' + i + '"><div class="turn-who">' + esc(t.s || "-") +
+          html += '<div class="turn ' + roleOf(t.s, iv) + mark + (visible ? "" : " hide") + (focus ? " focus" : "") + '" data-i="' + i + '"><div class="turn-who">' + esc(t.s || "-") +
             '<span class="turn-time">' + esc(t.t) + '</span></div><div class="turn-text">' + hlText(t.x, nq ? [q] : (focus && hl ? [hl] : [])) + "</div></div>";
         });
         box.innerHTML = html;
         document.getElementById("trCount").textContent = nq ? "검색 결과 " + hits + "건 · 발화 " + shown + "개" : "발화 " + shown + "개";
+        var ta = box.querySelector(".ed-text");
+        if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
       }
+
+      if (EDIT) {
+        box.addEventListener("click", function (e) {
+          var row = e.target.closest("[data-i]"); if (!row) return;
+          var i = +row.getAttribute("data-i");
+          var act = e.target.closest("[data-act]");
+          if (act) {
+            var a = act.getAttribute("data-act"), t = work[i];
+            if (a === "save") {
+              var ns = row.querySelector(".ed-sp").value, nt = row.querySelector(".ed-time").value.trim(), nx = row.querySelector(".ed-text").value.replace(/\s+$/, "");
+              if (ns !== t.s || nt !== (t.t || "") || nx !== t.x) { t.s = ns; t.t = nt; t.x = nx; if (!t._n) t._e = 1; persist(); }
+              editing = -1; draw();
+            } else if (a === "cancel") {
+              if (t._n && !t.x) { work.splice(i, 1); persist(); }
+              editing = -1; draw();
+            } else if (a === "add") {
+              work.splice(i + 1, 0, { s: t.s === MOD ? (iv.name || "") : MOD, t: "", x: "", _n: 1 });
+              editing = i + 1; draw();
+            } else if (a === "del") {
+              if (!confirm("이 발화를 삭제할까요?")) return;
+              var wasNew = t._n; work.splice(i, 1);
+              if (!wasNew) { if (!rec) rec = { name: iv.name, turns: work, del: 0 }; rec.del = (rec.del || 0) + 1; }
+              persist(); editing = -1; draw();
+            }
+            return;
+          }
+          if (row.classList.contains("ed-open")) return;
+          if (editing >= 0) {
+            var open = box.querySelector(".ed-open");
+            if (open && open.querySelector(".ed-text").value.replace(/\s+$/, "") !== work[editing].x && !confirm("고치던 내용을 저장하지 않고 다른 발화로 넘어갈까요?")) return;
+          }
+          editing = i; draw();
+        });
+        box.addEventListener("keydown", function (e) {
+          if (e.target.classList.contains("ed-text") && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault(); var b = box.querySelector('[data-act="save"]'); if (b) b.click();
+          } else if (e.key === "Escape" && editing >= 0) { var c = box.querySelector('[data-act="cancel"]'); if (c) c.click(); }
+        });
+        drawBar();
+      }
+
       document.getElementById("trSearch").addEventListener("input", draw);
       document.getElementById("trFilter").addEventListener("click", function (e) {
         var b = e.target.closest("button"); if (!b) return;
