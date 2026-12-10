@@ -87,10 +87,18 @@ for i, g in d.groupby("id", sort=True):
     for f in mv["feat"]:
         if f and f != "home" and f not in first5: first5.append(f)
         if len(first5) == 5: break
+    # 기능 방문: 그 기능에 들어간 때부터 다른 기능(홈 포함)으로 옮길 때까지 머문 시간(초)
     feats = {}
-    for _, r in mv[(mv["feat"] != mv["pf"]) & (mv["feat"] != "")].iterrows():
-        e = feats.setdefault(r["feat"], [0, 0]); e[0] += 1
-        if pd.notna(r["stay"]) and r["stay"] < 3: e[1] += 1
+    rows = list(mv.itertuples())
+    k = 0
+    while k < len(rows):
+        f = rows[k].feat
+        j = k + 1
+        while j < len(rows) and rows[j].feat == f: j += 1
+        if f:
+            end = rows[j].시각 if j < len(rows) else g["시각"].max()
+            feats.setdefault(f, []).append(round((end - rows[k].시각).total_seconds()))
+        k = j
     deep = sorted({lab for f, lab, fn in DEEP if any(fn(r) for _, r in g.iterrows())})
     pops = {}
     for idx in g.index[g["종류"] == "팝업 열림"]:
