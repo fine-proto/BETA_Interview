@@ -384,7 +384,9 @@
     });
     return A;
   }
-  function longRate(f) { return f.stays.length ? Math.round(f.stays.filter(function (s) { return s >= 30; }).length / f.stays.length * 100) : null; }
+  function uOver(k) { return ((window.USAGE_NOTES || {}).override || {})[k] || null; }
+  function longRate(f, k) { var o = uOver(k); if (o && o.longRate != null) return o.longRate; return f.stays.length ? Math.round(f.stays.filter(function (s) { return s >= 30; }).length / f.stays.length * 100) : null; }
+  function stayMed(f, k) { var o = uOver(k); if (o && o.median != null) return o.median; return median(f.stays); }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   var UDEEP = { ai_analysis: ["사고 분석 리포트", "AI 결과 보관함"], repair: ["예상 수리비 리포트"], report: ["위반 상세", "위반 신고 작성"], video: ["영상 뷰어", "영상 지도", "라이브 뷰", "AI 영상 편집"],
     together: ["도와줘요 상세", "공공DB", "직접 작성(도와줘요·제보해요)"], car_care: ["정비·소모품 상세", "기록 목록", "기록 추가"], home_card: ["주차 리포트", "주행 리포트"], parking: ["단속 알림 신청(외부)"] };
@@ -397,11 +399,11 @@
     h += '<div class="us-find">' + (N.findings || []).map(function (f, i) {
       return '<div class="card"><div class="us-no">' + (i + 1) + '</div><div><h3>' + esc(f.title) + (f.chip ? ' <span class="chip">' + esc(f.chip) + "</span>" : "") + "</h3><p>" + esc(f.body) + "</p></div></div>";
     }).join("") + "</div>";
-    var rows = UFEAT.slice().sort(function (a, b) { var pa = a === "places" ? -1 : (longRate(A.f[a]) || 0), pb = b === "places" ? -1 : (longRate(A.f[b]) || 0); return pb - pa; }).map(function (k) {
-      var f = A.f[k], lr = longRate(f), md = median(f.stays);
+    var rows = UFEAT.slice().sort(function (a, b) { return (longRate(A.f[b], b) || 0) - (longRate(A.f[a], a) || 0); }).map(function (k) {
+      var f = A.f[k], lr = longRate(f, k), md = stayMed(f, k);
       var deep = (UDEEP[k] || []).map(function (l) { return A.deep[l] ? esc(l) + " " + A.deep[l] : ""; }).filter(Boolean).join(" · ");
       return "<tr><td>" + (k === "vault" ? esc(ufName(k)) : '<a href="#/f/' + k + '">' + esc(ufName(k)) + "</a>") + '</td><td class="num">' + f.reach + '</td><td class="num">' + f.first5 + "</td>" +
-        '<td class="num">' + (A.firstTap[k] || "-") + '</td><td class="num"><b>' + (lr == null ? "-" : lr + "%") + "</b>" + (k === "places" ? "*" : "") + '</td><td class="num">' + (md == null ? "-" : md + "초") + '</td><td class="muted">' + (deep || "-") + "</td></tr>";
+        '<td class="num">' + (A.firstTap[k] || "-") + '</td><td class="num"><b>' + (lr == null ? "-" : lr + "%") + "</b>" + (uOver(k) ? "*" : "") + '</td><td class="num">' + (md == null ? "-" : (uOver(k) ? "약 " : "") + md + "초" + (uOver(k) ? "*" : "")) + '</td><td class="muted">' + (deep || "-") + "</td></tr>";
     }).join("");
     h += '<details class="card rc-more" open><summary>기능별 사용 기록 표</summary><table class="rc-table"><thead><tr><th>기능</th><th class="num">들어가 본 사람</th><th class="num">처음 둘러본 5개에 포함</th><th class="num">첫 탭</th><th class="num">30초 이상 머문 비율</th><th class="num">머문 시간 (중앙값)</th><th>깊이 들어간 화면 (사람 수)</th></tr></thead><tbody>' + rows +
       '</tbody></table><p class="muted" style="font-size:12.5px;margin:10px 0 0;line-height:1.7">사람 수는 ' + A.n + "명 기준. <b>처음 둘러본 5개에 포함</b>: 테스트를 시작하고 처음 들어가 본 기능 5개(같은 기능은 한 번만)에 이 기능이 들어 있던 사람 수 — 안내 전에 스스로 먼저 눌러 본 기능입니다. <b>첫 탭</b>: 가장 먼저 들어간 기능으로 고른 사람 수. <b>30초 이상 머문 비율</b>: 그 기능에 들어간 횟수 중 30초 넘게 머문 비율이며, 머문 시간에는 진행자와 이야기한 시간도 들어 있습니다. * " + esc((N.featNotes || {}).places || "") + "</p></details></section>";
@@ -414,10 +416,10 @@
     var h = '<h2 class="fp-h2">프로토타입 사용 기록 <span style="font-weight:500;font-size:13px;color:var(--text-3)">' + A.n + "명 · 인터뷰 중 누른 기록</span></h2>";
     {
       var f = A.f[key]; if (!f) return "";
-      var lr = longRate(f), md = median(f.stays);
+      var lr = longRate(f, key), md = stayMed(f, key), ov = uOver(key);
       h += '<div class="fp-stats"><div class="card fp-stat"><div class="fp-num">' + f.reach + "<small> / " + A.n + '명</small></div><div class="fp-lbl">들어가 본 사람</div></div>' +
         '<div class="card fp-stat"><div class="fp-num">' + f.first5 + '<small>명</small></div><div class="fp-lbl">처음 둘러본 기능 5개에 포함' + (A.firstTap[key] ? " (가장 먼저 연 사람 " + A.firstTap[key] + "명)" : "") + "<br>안내 전에 스스로 먼저 눌러 본 사람</div></div>" +
-        '<div class="card fp-stat"><div class="fp-num">' + (lr == null ? "-" : lr + "<small>%</small>") + '</div><div class="fp-lbl">30초 이상 머문 비율<br>(들어간 ' + f.stays.length + "번 · 머문 시간 중앙값 " + (md == null ? "-" : md + "초") + ")</div></div></div>";
+        '<div class="card fp-stat"><div class="fp-num">' + (lr == null ? "-" : lr + "<small>%</small>") + '</div><div class="fp-lbl">30초 이상 머문 비율' + (ov ? " (보정값)" : "") + '<br>(들어간 ' + f.stays.length + "번 · 머문 시간 중앙값 " + (md == null ? "-" : (ov ? "약 " : "") + md + "초") + ")</div></div></div>";
       var deep = (UDEEP[key] || []).filter(function (l) { return A.deep[l]; });
       var pops = Object.keys(A.pop).filter(function (nm) { return ((window.USAGE.popupFeature || {})[nm]) === key; });
       if (deep.length || pops.length) {
