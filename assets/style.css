@@ -723,26 +723,7 @@ body.locked .topbar, body.locked .layout { display: none; }
   .fp-table td { border: 0; padding: 4px 12px; }
 }
 
-/* 원문 편집 모드 */
-.ed-head-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
-.ed-bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff8db; border: 1px solid #f2d36b; border-radius: var(--radius); padding: 12px 18px; margin-bottom: 12px; font-size: 14px; }
-.ed-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-.ed-bar .ed-actions { margin-top: 0; }
-.ed-sep { flex: 1; }
-.ed-danger { color: #c62828; }
-.ed-danger:hover { border-color: #c62828; color: #c62828; }
-.turns.editing-mode .turn, .turns.editing-mode .turn-sec { cursor: pointer; }
-.turns.editing-mode .turn:hover { background: #f7f9ff; }
-.turns .turn.edited, .turns .turn-sec.edited { box-shadow: inset 3px 0 0 #f2b300; background: #fffdf2; }
-.turn.ed-open { background: #f7f9ff; cursor: default; }
-.ed-sp, .ed-time { display: block; width: 100%; height: 32px; margin-bottom: 6px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; font: inherit; font-size: 13px; background: var(--surface); }
-.ed-text { width: 100%; box-sizing: border-box; border: 1px solid var(--brand); border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 14.5px; line-height: 1.6; resize: vertical; }
-.ed-modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-.ed-modal-box { background: var(--surface); border-radius: 12px; padding: 22px; width: min(360px, 90vw); box-shadow: 0 12px 40px rgba(0,0,0,.2); }
-.ed-modal-box h3 { margin: 0 0 4px; }
-.ed-modal-box .tr-search { width: 100%; box-sizing: border-box; margin-top: 8px; }
-.ed-err { color: #c62828; font-size: 13px; min-height: 18px; margin-top: 6px; }
-@media print { .ed-head-btns, .ed-bar { display: none !important; } }
+
 
 /* 모집 기준 · 인터뷰 일정 */
 .nav-overview.nav-sub { margin-top: 2px; font-size: 14px; }
