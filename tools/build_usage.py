@@ -69,7 +69,7 @@ DEEP = [  # (기능, 화면 이름, 조건)
     ("home_card", "주행 리포트", lambda r: r["code"] == "drive"),
     ("parking", "단속 알림 신청(외부)", lambda r: r["code"] == "alertWeb"),
 ]
-POPS = {"AI 사고 영상 분석이란 ?": "ai_analysis", "AI 예상 수리비란?": "repair", "위반 신고 안내": "report", "Wi-Fi 연결 중이에요": "video"}
+POPS = {"AI 사고 영상 분석이란 ?": "ai_analysis", "AI 예상 수리비란?": "repair", "위반 신고 안내": "report"}
 SKIP = {"홈", "", "vault"}
 
 people = {}
