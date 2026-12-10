@@ -1121,6 +1121,11 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // 괄호 안 짧은 말 = 발화 중간에 상대방이 한 맞장구·대답(원문 정리 규칙)
+  function asideMark(html) {
+    return html.replace(/\(([^()<>]{1,40})\)/g, '<span class="tr-aside" title="상대방이 한 말">($1)</span>');
+  }
+
   function renderTranscript(iv, params) {
     var at = params.at || "", hl = params.hl || "";
     var EDIT = editOn();
@@ -1129,7 +1134,7 @@
       '<div class="eyebrow">인터뷰 원문</div><h1>' + esc(iv.name) + " " + typeBadge(iv) + "</h1>" +
       '<div class="meta-row"><span><b>일시</b> ' + esc(fmtDate(iv.date, iv.time)) + "</span>" +
       (iv.duration ? "<span><b>소요</b> " + esc(iv.duration) + "</span>" : "") + "</div>" +
-      '<p class="muted" style="margin:0;font-size:13px">녹취 자동 변환본입니다. 인식 오류가 있을 수 있고, 진행자는 \'진행자\', 그 외 실명은 성+OO로 표기했습니다.</p></div>' +
+      '<p class="muted" style="margin:0;font-size:13px">녹취를 정리한 원문입니다. 괄호 안의 짧은 말(<span class="tr-aside">(네)</span>)은 발화 중간에 상대방이 한 맞장구·대답입니다. 진행자는 \'진행자\', 그 외 실명은 성+OO로 표기했습니다.</p></div>' +
       '<div class="ed-head-btns"><button class="btn" id="edToggle">' + (EDIT ? "편집 끝내기" : "✎ 원문 편집") + '</button>' +
       '<a class="btn" href="#/i/' + esc(iv.id) + '">← 요약으로</a></div></div></section>' +
       (EDIT ? '<div class="ed-bar" id="edBar"></div>' : "") +
@@ -1215,7 +1220,7 @@
           }
           var focus = at && t.t === at && !nq;
           html += '<div class="turn ' + roleOf(t.s, iv) + mark + (visible ? "" : " hide") + (focus ? " focus" : "") + '" data-i="' + i + '"><div class="turn-who">' + esc(t.s || "-") +
-            '<span class="turn-time">' + esc(t.t) + '</span></div><div class="turn-text">' + hlText(t.x, nq ? [q] : (focus && hl ? [hl] : [])) + "</div></div>";
+            '<span class="turn-time">' + esc(t.t) + '</span></div><div class="turn-text">' + asideMark(hlText(t.x, nq ? [q] : (focus && hl ? [hl] : []))) + "</div></div>";
         });
         box.innerHTML = html;
         document.getElementById("trCount").textContent = nq ? "검색 결과 " + hits + "건 · 발화 " + shown + "개" : "발화 " + shown + "개";
