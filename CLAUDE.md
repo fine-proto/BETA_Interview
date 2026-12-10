@@ -71,6 +71,10 @@ tools/build_surveys.py     사전 설문 xlsx (+ --post 인터뷰 후 설문 xls
 상단 '본 인터뷰만 보기' 토글(기본 꺼짐)은 리허설을 빼고 자동 집계 부분만 다시 계산합니다.
 6. `node tools/crypt.js enc` 로 암호화 → 로컬 확인 → 커밋·푸시 (main). assets·data 파일을 고치면 index.html의 `?v=` 값을 바꿔 캐시를 갱신합니다(gate.js 의 ?v= 값이 데이터·앱 파일에도 그대로 쓰임).
 
+## 모집 기준 · 인터뷰 일정 (좌측 '전체 요약 분석' 아래 버튼)
+- 모집 기준 `#/recruit` (assets/app.js `renderRecruit`): 내용은 overview.js `RECRUIT`(체험단 지원자 분석 PDF 기준 — 지원자 구성·테스터 조건·선정 방식·4개 타깃·진행 방식·분석 계획). 맨 아래 '실제 인터뷰 참여자 구성'은 surveys.js 사전 설문에서 자동 집계(조건별 해당 수·조건 밖 인원).
+- 인터뷰 일정 `#/schedule` (`renderSchedule`): interviews.js의 date·time으로 월별 달력과 날짜별 목록을 자동으로 그림. 손댈 데이터 없음.
+
 ## 원문 편집 (사이트 → 수정본 파일 → 반영)
 - 원문 화면의 '✎ 원문 편집'은 편집용 비밀번호 확인 후 열립니다(사이트 비밀번호와 별개. app.js `EDIT_HASH`에는 SHA-256 값만 두고, 비밀번호 자체는 저장소·이 파일에 적지 않음 — 모르면 사용자에게 묻기).
 - 편집 내용(발화 텍스트·화자·시간 수정, 발화 추가·삭제)은 그 브라우저 localStorage에만 임시 저장되고, '수정본 내보내기'로 모든 인터뷰의 수정이 담긴 `원문수정본_YYYYMMDD_HHMM.json`을 받습니다.

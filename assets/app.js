@@ -116,7 +116,7 @@
   }
 
   // ---------- sidebar ----------
-  function renderNav(activeId, overviewActive) {
+  function renderNav(activeId, overviewActive, page) {
     var list = sorted(), html = "", lastDate = null;
     list.forEach(function (iv) {
       if (iv.date !== lastDate) {
@@ -132,6 +132,9 @@
     document.getElementById("navList").innerHTML = html || '<div class="nav-meta" style="padding:0 12px">아직 인터뷰가 없습니다.</div>';
     document.getElementById("navCount").textContent = "(" + IV.length + ")";
     document.getElementById("navOverview").classList.toggle("active", !!overviewActive);
+    var nr = document.getElementById("navRecruit"), ns = document.getElementById("navSchedule");
+    if (nr) nr.classList.toggle("active", page === "recruit");
+    if (ns) ns.classList.toggle("active", page === "schedule");
   }
 
   // ---------- overview (탭: 요약 / 기능별 분석 / 사용자 유형·설문 / 참고 자료) ----------
@@ -1693,6 +1696,136 @@
     });
   }
 
+  // ---------- 모집 기준 (#/recruit) ----------
+  function sidoOf(r) {
+    r = String(r || "");
+    if (/^서울|강남구|영등포|성북구|강동구|송파|마포/.test(r)) return "서울";
+    if (/^인천/.test(r)) return "인천";
+    if (/^경기|^경시|화성|동탄|수원|용인|성남|고양|부천|안양|평택|시흥|파주|의정부|남양주|양주|의왕/.test(r)) return "경기";
+    return r.split(/\s/)[0] || "미기재";
+  }
+  function hbar(rows, opts) {
+    opts = opts || {};
+    var max = 0; rows.forEach(function (r) { if (r[1] > max) max = r[1]; });
+    return '<div class="rc-bars">' + rows.map(function (r) {
+      return '<div class="rc-bar"><span class="rc-bl">' + esc(r[0]) + '</span><span class="rc-bt"><i style="width:' + (max ? Math.max(2, r[1] / max * 100) : 0) + '%"></i></span>' +
+        '<span class="rc-bv">' + r[1] + (opts.unit || "") + (r[2] ? ' <small>' + esc(r[2]) + "</small>" : "") + "</span></div>";
+    }).join("") + "</div>";
+  }
+  function renderRecruit() {
+    var R = window.RECRUIT;
+    if (!R) { main.innerHTML = '<div class="empty">모집 기준 자료가 아직 없습니다.</div>'; return; }
+    var h = '<section class="card hero"><div class="eyebrow">모집 기준</div><h1>체험단 지원자와 테스터 모집 기준</h1>' +
+      '<p class="muted" style="margin:0">' + esc(R.lead) + "</p></section>";
+    h += '<div class="rc-stats">' + R.stats.map(function (s) {
+      return '<div class="card rc-stat"><div class="fp-num">' + esc(s.num) + "<small>" + esc(s.unit) + '</small></div><div class="fp-lbl">' + esc(s.label) + "</div></div>";
+    }).join("") + "</div>";
+
+    h += '<h2 class="fp-h2">지원자 구성 <span class="sub" style="font-weight:500;font-size:13px;color:var(--text-3)">537명</span></h2><div class="rc-grid">' +
+      R.charts.map(function (c) { return '<div class="card"><h3 class="rc-h3">' + esc(c.title) + "</h3>" + hbar(c.rows) + "</div>"; }).join("") + "</div>";
+
+    h += '<h2 class="fp-h2">테스터 조건</h2><div class="rc-two"><div class="card"><ol class="rc-cond">' +
+      R.conditions.map(function (c) { return "<li><b>" + esc(c.h) + "</b>" + (c.why ? '<span class="muted">' + esc(c.why) + "</span>" : "") + "</li>"; }).join("") +
+      '</ol></div><div class="card"><h3 class="rc-h3">조건을 차례로 적용한 후보 수</h3><div class="rc-funnel">' +
+      R.funnel.map(function (f, i) {
+        return '<div class="rc-fstep' + (i === R.funnel.length - 1 ? " last" : "") + '"><span class="rc-fbar" style="width:' + Math.max(18, f[1] / R.funnel[0][1] * 100) + '%"><b>' + f[1] + '</b>명</span><span class="rc-flbl">' + esc(f[0]) + "</span></div>";
+      }).join("") + "</div></div></div>";
+
+    var S = R.selection;
+    h += '<h2 class="fp-h2">20명 선정 방식</h2><p class="muted" style="margin:-4px 0 12px">' + esc(S.note) + '</p><div class="rc-two">' +
+      S.groups.map(function (g) {
+        return '<div class="card"><h3 class="rc-h3">' + esc(g.label) + " " + g.total + '명</h3><table class="rc-table">' +
+          g.rows.map(function (r) { return "<tr><td>" + esc(r[0]) + '</td><td class="num">' + r[1] + "명</td></tr>"; }).join("") + "</table></div>";
+      }).join("") + '</div><div class="card" style="margin-top:12px"><h3 class="rc-h3">선정 순서</h3><ol class="rc-steps">' +
+      S.steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>";
+
+    h += '<h2 class="fp-h2">4개 주요 타깃</h2><div class="rc-grid">' + R.personas.map(function (p) {
+      return '<div class="card rc-persona"><div class="rc-pid">' + esc(p.id) + '</div><h3 class="rc-h3">' + esc(p.name) + ' <span class="muted" style="font-weight:500">· 후보 ' + p.n + "명</span></h3>" +
+        '<p class="muted">' + esc(p.who) + '</p><div class="rc-hypo"><b>확인할 가설</b> ' + esc(p.hypo) + '</div><div class="rc-tags">' +
+        p.tags.map(function (x) { return "<span>#" + esc(x) + "</span>"; }).join("") + "</div></div>";
+    }).join("") + '</div><p class="muted" style="font-size:13px;margin-top:8px">' + esc(R.personaNote) + "</p>";
+
+    // 실제 인터뷰 참여자 구성 (자동 집계)
+    var people = sorted().map(function (iv) { var s = SURVEYS[iv.id]; if (!s) return null; var b = {}; (s.basic || []).forEach(function (x) { b[x[0]] = x[1]; }); return { iv: iv, b: b }; }).filter(Boolean);
+    var checks = [
+      ["20~40대", function (b) { return /^[234]0대/.test(b["연령대"] || ""); }],
+      ["주 3일 이상 운전", function (b) { return parseInt(b["주간 운전 빈도"], 10) >= 3; }],
+      ["운전 경력 5년 이상", function (b) { return /5년 이상|10년 이상/.test(b["운전 경력"] || ""); }],
+      ["서울·경기", function (b) { var s = sidoOf(b["지역"]); return s === "서울" || s === "경기"; }],
+      ["2015년식 이상 차량 보유", function (b) { var ys = String(b["보유 차량"] || "").match(/20\d\d/g) || []; return ys.some(function (y) { return +y >= 2015; }); }]
+    ];
+    h += '<h2 class="fp-h2">실제 인터뷰 참여자 구성 <span style="font-weight:500;font-size:13px;color:var(--text-3)">사전 설문 ' + people.length + "명 · 자동 집계</span></h2>" +
+      '<div class="card"><table class="rc-table rc-check"><thead><tr><th>조건</th><th class="num">해당</th><th>조건 밖 (비교군·리허설 포함)</th></tr></thead><tbody>' +
+      checks.map(function (c) {
+        var out = people.filter(function (p) { return !c[1](p.b); });
+        return "<tr><td>" + esc(c[0]) + '</td><td class="num"><b>' + (people.length - out.length) + "</b> / " + people.length + '</td><td class="muted">' +
+          (out.length ? out.map(function (p) { return '<a href="#/i/' + esc(p.iv.id) + '">' + esc(p.iv.name) + "</a>" + (p.iv.type === "리허설" ? "(리허설)" : ""); }).join(", ") : "-") + "</td></tr>";
+      }).join("") + '</tbody></table><p class="muted" style="font-size:12.5px;margin:10px 0 0">성별과 차량 금액대·빌트인캠 여부는 사전 설문에 없어 집계하지 않았습니다. 연식은 보유 차량 중 하나라도 2015년식 이상이면 해당으로 셉니다.</p></div>';
+    var dist = function (key, fn) { var m = {}; people.forEach(function (p) { var v = fn ? fn(p.b[key]) : (p.b[key] || "미기재"); m[v] = (m[v] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); };
+    var ord = function (rows, order) { return rows.sort(function (a, b) { var ia = order.indexOf(a[0]), ib = order.indexOf(b[0]); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || b[1] - a[1]; }); };
+    h += '<div class="rc-grid" style="margin-top:12px">' +
+      '<div class="card"><h3 class="rc-h3">연령대</h3>' + hbar(ord(dist("연령대"), ["20대", "30대", "40대", "50대", "60대 이상"]), { unit: "명" }) + "</div>" +
+      '<div class="card"><h3 class="rc-h3">운전 경력</h3>' + hbar(ord(dist("운전 경력"), ["1년 미만", "1년 이상~3년 미만", "3년 이상~5년 미만", "5년 이상~10년 미만", "10년 이상"]), { unit: "명" }) + "</div>" +
+      '<div class="card"><h3 class="rc-h3">지역</h3>' + hbar(ord(dist("지역", sidoOf), ["서울", "경기", "인천"]), { unit: "명" }) + "</div>" +
+      '<div class="card"><h3 class="rc-h3">주간 운전 빈도</h3>' + hbar(ord(dist("주간 운전 빈도"), ["7일", "6일", "5일", "4일", "3일", "2일", "1일"]), { unit: "명" }) + "</div></div>";
+
+    var P = R.process;
+    h += '<h2 class="fp-h2">진행 방식</h2><p class="muted" style="margin:-4px 0 12px">' + esc(P.note) + '</p><div class="rc-flow">' +
+      P.steps.map(function (s, i) { return '<div class="card' + (i === 0 ? " now" : "") + '"><div class="rc-pid">' + esc(s[0]) + '</div><b>' + esc(s[1]) + '</b><p class="muted">' + esc(s[2]) + "</p></div>"; }).join("") +
+      '</div><p class="muted" style="font-size:13px;margin-top:8px">' + esc(P.alt) + "</p>";
+
+    h += '<details class="card rc-more"><summary>베타테스트에서 분석할 정보 (' + R.analysis.length + '개)</summary><table class="rc-table"><thead><tr><th>알고 싶은 것</th><th>보는 데이터</th><th>언제 모으나</th></tr></thead><tbody>' +
+      R.analysis.map(function (r) { return "<tr><td><b>" + esc(r[0]) + "</b></td><td>" + esc(r[1]) + '</td><td class="muted nowrap">' + esc(r[2]) + "</td></tr>"; }).join("") + "</tbody></table></details>";
+    h += '<details class="card rc-more"><summary>결과가 예상과 다를 때 (' + R.ifThen.length + '개)</summary><table class="rc-table"><thead><tr><th>이런 결과가 나오면</th><th>이렇게 해석하고</th><th>이렇게 움직입니다</th></tr></thead><tbody>' +
+      R.ifThen.map(function (r) { return "<tr><td><b>" + esc(r[0]) + "</b></td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td></tr>"; }).join("") + "</tbody></table></details>";
+    h += '<p class="muted" style="font-size:12.5px;margin-top:16px">자료: ' + esc(R.source) + "</p>";
+    main.innerHTML = h;
+  }
+
+  // ---------- 인터뷰 일정 (#/schedule) ----------
+  function renderSchedule(params) {
+    var list = sorted().filter(function (iv) { return /^\d{4}-\d{2}-\d{2}$/.test(iv.date || ""); });
+    if (!list.length) { main.innerHTML = '<div class="empty">일정이 있는 인터뷰가 없습니다.</div>'; return; }
+    var byDate = {};
+    list.forEach(function (iv) { (byDate[iv.date] = byDate[iv.date] || []).push(iv); });
+    Object.keys(byDate).forEach(function (d) { byDate[d].sort(function (a, b) { return (a.time || "").localeCompare(b.time || ""); }); });
+    var dates = Object.keys(byDate).sort(), first = dates[0], last = dates[dates.length - 1];
+    var nMain = list.filter(function (i) { return i.type !== "리허설"; }).length;
+    var DOW = ["일", "월", "화", "수", "목", "금", "토"];
+    function md(d) { return (+d.slice(5, 7)) + "/" + (+d.slice(8, 10)); }
+    var h = '<section class="card hero"><div class="eyebrow">인터뷰 일정</div><h1>사전 인터뷰 일정</h1>' +
+      '<div class="meta-row"><span><b>기간</b> ' + md(first) + " ~ " + md(last) + "</span><span><b>전체</b> " + list.length + "건</span><span><b>본 인터뷰</b> " + nMain + "건</span>" +
+      (list.length - nMain ? "<span><b>리허설</b> " + (list.length - nMain) + "건</span>" : "") + "<span><b>진행일</b> " + dates.length + "일</span></div>" +
+      '<p class="muted" style="margin:0;font-size:13px">이름을 누르면 해당 인터뷰 요약으로 이동합니다.</p></section>';
+    var y = +first.slice(0, 4), m = +first.slice(5, 7) - 1, ly = +last.slice(0, 4), lm = +last.slice(5, 7) - 1;
+    while (y < ly || (y === ly && m <= lm)) {
+      var start = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), cnt = 0;
+      for (var dd = 1; dd <= days; dd++) { var key0 = y + "-" + ("0" + (m + 1)).slice(-2) + "-" + ("0" + dd).slice(-2); if (byDate[key0]) cnt += byDate[key0].length; }
+      h += '<section class="card cal"><h2>' + y + "년 " + (m + 1) + '월 <span class="sub">' + cnt + "건</span></h2>" +
+        '<div class="cal-grid">' + DOW.map(function (w, i) { return '<div class="cal-dow' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</div>"; }).join("");
+      for (var b = 0; b < start.getDay(); b++) h += '<div class="cal-cell empty"></div>';
+      for (var d = 1; d <= days; d++) {
+        var key = y + "-" + ("0" + (m + 1)).slice(-2) + "-" + ("0" + d).slice(-2), items = byDate[key] || [], wd = new Date(y, m, d).getDay();
+        h += '<div class="cal-cell' + (items.length ? " has" : "") + (wd === 0 ? " sun" : wd === 6 ? " sat" : "") + '"><div class="cal-d">' + d +
+          (items.length ? '<span class="cal-n">' + items.length + "건</span>" : "") + "</div>" +
+          items.map(function (iv) {
+            return '<a class="cal-ev' + (iv.type === "리허설" ? " reh" : "") + '" href="#/i/' + esc(iv.id) + '" title="' + esc(iv.name + " · " + (iv.persona || "")) + '">' +
+              (iv.time ? '<span class="cal-t">' + esc(iv.time) + "</span>" : "") + '<span class="cal-nm">' + esc(iv.name) + "</span></a>";
+          }).join("") + "</div>";
+      }
+      h += "</div></section>";
+      m++; if (m > 11) { m = 0; y++; }
+    }
+    h += '<section class="card cal-list"><h2>날짜별 목록</h2>' + dates.map(function (d) {
+      var wd = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay();
+      return '<div class="cal-li"><div class="cal-li-d">' + md(d) + " (" + DOW[wd] + ')</div><div class="cal-li-items">' + byDate[d].map(function (iv) {
+        return '<a href="#/i/' + esc(iv.id) + '"><span class="cal-t">' + esc(iv.time || "시간 미기록") + "</span> <b>" + esc(iv.name) + "</b> " + typeBadge(iv) +
+          (iv.duration ? ' <span class="muted">' + esc(iv.duration) + "</span>" : "") + "</a>";
+      }).join("") + "</div></div>";
+    }).join("") + "</section>";
+    main.innerHTML = h;
+  }
+
   function route() {
     document.body.classList.remove("nav-open");
     var H = parseHash();
@@ -1703,6 +1836,14 @@
       renderNav(null, false);
       document.title = "검색: " + (H.params.q || "") + " · FINE Alaseo 베타 사전 인터뷰";
       renderSearch(H.params.q || "");
+    } else if (H.path === "/recruit") {
+      renderNav(null, false, "recruit");
+      document.title = "모집 기준 · FINE Alaseo 베타 사전 인터뷰";
+      renderRecruit();
+    } else if (H.path === "/schedule") {
+      renderNav(null, false, "schedule");
+      document.title = "인터뷰 일정 · FINE Alaseo 베타 사전 인터뷰";
+      renderSchedule(H.params);
     } else if (fm) {
       renderNav(null, true);
       var fk = decodeURIComponent(fm[1]);
