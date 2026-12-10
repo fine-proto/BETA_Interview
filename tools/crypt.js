@@ -16,7 +16,7 @@ const crypto = require("crypto");
 const ROOT = path.join(__dirname, "..");
 const DATA = path.join(ROOT, "data");
 const OUT = path.join(DATA, "site.enc.json");
-const CORE = ["overview.js", "interviews.js", "surveys.js"];
+const CORE = ["overview.js", "interviews.js", "surveys.js", "usage.js"];
 const ITER = 250000;
 
 const pw = process.env.SITE_PW;

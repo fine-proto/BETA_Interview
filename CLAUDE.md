@@ -75,6 +75,13 @@ tools/build_surveys.py     사전 설문 xlsx (+ --post 인터뷰 후 설문 xls
 - 모집 기준 `#/recruit` (assets/app.js `renderRecruit`): 내용은 overview.js `RECRUIT`(체험단 지원자 분석 PDF 기준 — 지원자 구성·테스터 조건·선정 방식·4개 타깃·진행 방식·분석 계획). 맨 아래 '실제 인터뷰 참여자 구성'은 surveys.js 사전 설문에서 자동 집계(조건별 해당 수·조건 밖 인원).
 - 인터뷰 일정 `#/schedule` (`renderSchedule`): interviews.js의 date·time으로 월별 달력과 날짜별 목록을 자동으로 그림. 손댈 데이터 없음.
 
+## 프로토타입 사용 기록 (data/usage.js)
+- 인터뷰 중 프로토타입에서 누른 기록 엑셀(시트 '테스트_세션' + '<닉네임>_상세기록', 원본은 .private/ 에만 두고 커밋하지 않음)을 `python3 tools/build_usage.py <기록.xlsx> data/usage.js --map "<기록상 이름>=<interviews.js 이름>" --other-device i02` 로 변환합니다. i10은 기록상 이름이 달라 --map이 필요합니다(이름은 저장소에 적지 않음 — 모르면 사용자에게 확인). 테스터(배우자, i02)만 다른 기기, 나머지는 같은 아이폰입니다.
+- 진행자 시연 조작은 빼고, 20분 넘게 기록이 끊기면 그 뒤를 잘라냅니다. 화면 → 기능 매핑과 '깊이 들어간 화면' 목록은 build_usage.py `FEAT`·`DEEP`, app.js `UDEEP`에 있습니다.
+- 화면: 요약 탭 '프로토타입 사용 기록'(app.js `ovUsage`: 숫자 3개·발견 카드·기능별 표, '본 인터뷰만 보기' 반영)과 기능별 정리 페이지의 같은 이름 섹션(`fpUsage`). 해석 문구는 overview.js `USAGE_NOTES`(수치는 21명 기준으로 적었으니 기록이 바뀌면 표 숫자와 맞춰 갱신).
+- 해석 주의: 진행자 안내 순서대로 봐서 도달·머문 시간은 관심도가 아님. '내가 가본 곳'은 인터뷰 끝에 안내하고 이어서 설문을 해 머문 시간이 길게 잡힘(관심도 아님). 5~7분만 쓴 4명은 관심도가 낮았던 것으로 봄(사용자 확인).
+- crypt.js `CORE`에 usage.js 포함.
+
 ## 원문 수정 반영 (Word 정리본 → 반영)
 - 사이트 안 원문 편집 기능은 사용자 요청으로 제거했습니다(다시 넣지 않음).
 - 사용자가 인터뷰별 Word 정리본(`iNN_닉네임_정리본.docx`, '화자 / 시간' 줄 + 내용)을 주면 pandoc으로 텍스트를 뽑아 수정본 JSON(`{format:"fine-transcript-edits", interviews:{id:{name, turns:[{s,t,x}]}}}`)으로 만든 뒤 `node tools/apply_edits.js <파일> --dry` → 실명·개인정보 확인 → 반영 → '찾지 못한 인용 문구'의 find/sfind와 인용 text를 수정된 원문에 맞게 고침 → 의미가 달라진 곳은 요약도 보정 → 암호화·?v= 갱신·커밋. 시간이 빈 발화는 앞 발화 시간으로 채웁니다.
